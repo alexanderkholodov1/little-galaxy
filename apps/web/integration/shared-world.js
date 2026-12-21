@@ -15,7 +15,8 @@ const LAUNCH_NOTICE_MS=9000;
 export function startSharedWorld({world,store,S,loaded,normDesign,toast,updateCount,saveDraft}){
   const worker=new Worker(new URL('./replay-worker.js',import.meta.url),{type:'module'});
   const replayMode=location.pathname.replace(/\/$/,'').endsWith('/timelapse');
-  let playback=null,lastLiveTick=0,seekKey=0,seekPending=false;
+  let playback=null,lastLiveTick=0,seekKey=0,seekPending=false,momentTick=-1;
+  const MOMENT_SPEED=60;
   const pending=new Map();let ready=false,lastTarget=-1,visible=!document.hidden;
   const snapshotHolder=crypto.randomUUID();let loadKey=0,verified=!loaded.provisional,snapshotBusy=false,verificationTimer,verificationStarted=false;
   let snapshotSequence=-1,snapshotTick=-1,needsSnapshot=true,unsettledTick=0;
@@ -78,7 +79,7 @@ export function startSharedWorld({world,store,S,loaded,normDesign,toast,updateCo
     if(seek){
       const key=++seekKey,boundary=loadKey;seekPending=true;
       try{
-        const entry=loaded.timeline?timelineEntry(loaded.timeline,tick):null;
+        const entry=loaded.timeline?timelineEntry(loaded.timeline,tick):null;momentTick=entry?.tick??-1;
         const checkpoint=entry?await store.recordedMoment(entry):null;
         if(key!==seekKey||boundary!==loadKey)return;
         lastTarget=tick;
@@ -86,7 +87,23 @@ export function startSharedWorld({world,store,S,loaded,normDesign,toast,updateCo
       }catch{
         if(key===seekKey&&boundary===loadKey)worker.postMessage({seek:{checkpoint:null,tick},seekKey:key,loadKey});
       }finally{if(key===seekKey&&boundary===loadKey)seekPending=false;}
-    }else if(!seekPending)worker.postMessage({tick,seekKey,loadKey});
+    }else if(!seekPending){
+      // Fast playback of a recorded sky steps from one recorded moment (one every simulated minute) to the next instead
+      // of re-simulating: late in the fair the worker managed 3,500 of the 28,800 ticks a second 240× needs, and the sky
+      // moved once a second. Between moments the drawn orbits follow the playback clock (world.momentPlayback).
+      const fast=Boolean(loaded.timeline&&playback?.playing&&playback.speed>=MOMENT_SPEED);
+      world.momentPlayback=fast;
+      if(!fast){worker.postMessage({tick,seekKey,loadKey});return;}
+      const index=loaded.timeline.index,entry=timelineEntry(loaded.timeline,tick);
+      // between moments the worker refines from the last one toward the clock; it restarts at each moment, so it never falls far behind
+      if(!entry||entry.tick<=momentTick){worker.postMessage({tick,seekKey,loadKey});return;}
+      momentTick=entry.tick;
+      const next=index[index.indexOf(entry)+1];if(next)void store.recordedMoment(next).catch(()=>null);
+      const key=++seekKey,boundary=loadKey;
+      try{const checkpoint=await store.recordedMoment(entry);
+        if(key===seekKey&&boundary===loadKey)worker.postMessage({seek:{checkpoint,tick:entry.tick},seekKey:key,loadKey});}
+      catch{if(key===seekKey&&boundary===loadKey){world.momentPlayback=false;worker.postMessage({seek:{checkpoint:null,tick},seekKey:key,loadKey});}}
+    }
   }
   if(replayMode){
     playback=setupTimelapse({loaded,now:store.now,request:requestTick});

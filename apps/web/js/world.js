@@ -1020,10 +1020,12 @@ export function createWorld(canvas, opts = {}){
   function skyTick(dtRaw){
     if(W.replay){
       const {tick, speed} = replay(), rate = speed*SKY_HZ;
-      // a quarter second of playback behind the clock, never past the newest frame
-      const want = Math.min(skyState.k, speed > 0 ? tick - rate*0.25 : skyState.k);
+      // a quarter second of playback behind the clock, never past the newest frame; stepping through recorded moments,
+      // the clock itself (drawn orbits follow it; the state changes once a simulated minute)
+      const cap = W.momentPlayback && speed > 0 ? Infinity : skyState.k;
+      const want = Math.min(cap, speed > 0 ? tick - (W.momentPlayback ? 0 : rate*0.25) : skyState.k);
       if(skyState.r === null || want - skyState.r > Math.max(SKY_JUMP, rate) || skyState.r - want > Math.max(SKY_JUMP, rate*0.5)) skyState.r = want;
-      else skyState.r = Math.min(skyState.k, skyState.r + dtRaw*rate + (want - skyState.r)*(speed > 0 ? 0.05 : 0.2));
+      else skyState.r = Math.min(cap, skyState.r + dtRaw*rate + (want - skyState.r)*(speed > 0 ? 0.05 : 0.2));
       return;
     }
     const want = skyClock() - SKY_DELAY;
