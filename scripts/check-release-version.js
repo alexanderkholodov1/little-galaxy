@@ -2,7 +2,7 @@ import { appendFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
-import { chooseReleaseVersion, git, newestAlphaTag, requireFullHistory } from './release-version.js';
+import { chooseReleaseVersion, git, newestTag, requireFullHistory } from './release-version.js';
 
 // Include build/deploy inputs as well as the web payload and reviewed rules/indexes.
 // Conservative: infrastructure or test edits under these paths can also release.
@@ -19,7 +19,7 @@ export function planMergeRelease(base, { cwd, preview = false, head = 'HEAD', br
   const shipping = changedFiles(base, cwd, head).some(ships);
   if (!shipping) return { create: false, tag: '', shipping: false };
   if (!preview) {
-    const existing = newestAlphaTag(git(['tag', '--points-at', head], cwd).split('\n'));
+    const existing = newestTag(git(['tag', '--points-at', head], cwd).split('\n'));
     if (existing) return { shipping: true, tag: existing, create: true, tagExists: true, reason: 'Existing tag on this exact commit resumes the release.' };
   }
   const tags = git(['tag', '--list'], cwd).split('\n');

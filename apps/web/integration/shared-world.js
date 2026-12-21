@@ -15,7 +15,7 @@ const LAUNCH_NOTICE_MS=9000;
 export function startSharedWorld({world,store,S,loaded,normDesign,toast,updateCount,saveDraft}){
   const worker=new Worker(new URL('./replay-worker.js',import.meta.url),{type:'module'});
   const replayMode=location.pathname.replace(/\/$/,'').endsWith('/timelapse');
-  let playback=null,lastLiveTick=0,seekKey=0,seekPending=false,momentTick=-1;
+  let playback=null,lastLiveTick=0,seekKey=0,seekPending=false,momentTick=-1,momentMode=false,momentSpeed=0,shownTick=0;
   const MOMENT_SPEED=60;
   const pending=new Map();let ready=false,lastTarget=-1,visible=!document.hidden;
   const snapshotHolder=crypto.randomUUID();let loadKey=0,verified=!loaded.provisional,snapshotBusy=false,verificationTimer,verificationStarted=false;
@@ -76,7 +76,7 @@ export function startSharedWorld({world,store,S,loaded,normDesign,toast,updateCo
   languageObserver.observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
   async function requestTick(tick,{seek=false}={}){
     if(!replayMode){worker.postMessage({tick});return;}
-    if(seek){
+    if(seek){momentMode=false;shownTick=tick;
       const key=++seekKey,boundary=loadKey;seekPending=true;
       try{
         const entry=loaded.timeline?timelineEntry(loaded.timeline,tick):null;momentTick=entry?.tick??-1;
@@ -91,7 +91,12 @@ export function startSharedWorld({world,store,S,loaded,normDesign,toast,updateCo
       // Fast playback of a recorded sky steps from one recorded moment (one every simulated minute) to the next instead
       // of re-simulating: late in the fair the worker managed 3,500 of the 28,800 ticks a second 240× needs, and the sky
       // moved once a second. Between moments the drawn orbits follow the playback clock (world.momentPlayback).
-      const fast=Boolean(loaded.timeline&&playback?.playing&&playback.speed>=MOMENT_SPEED);
+      // Only when the worker falls behind (or at the top speed): a whole fair watched through moments downloads about 1 MB,
+      // twice the app, and Hosting's free transfer is 360 MB a day. Once behind at a speed, it stays on moments at it.
+      const speed=playback?.playing?playback.speed:0;
+      if(speed!==momentSpeed){momentSpeed=speed;momentMode=false;}
+      if(!momentMode&&loaded.timeline&&speed>=MOMENT_SPEED&&(speed>=4*MOMENT_SPEED||tick-shownTick>speed*120*0.5))momentMode=true;
+      const fast=momentMode;
       world.momentPlayback=fast;
       if(!fast){worker.postMessage({tick,seekKey,loadKey});return;}
       const index=loaded.timeline.index,entry=timelineEntry(loaded.timeline,tick);
@@ -135,7 +140,7 @@ export function startSharedWorld({world,store,S,loaded,normDesign,toast,updateCo
     document.body.dataset.tick=String(data.state.sim.steps);document.body.dataset.sequence=String(data.state.sequence);
     document.body.dataset.galaxy=store.galaxyId;
     if(S.focus && S.focus!=='fire'&&!world.entries.includes(S.focus)){S.focus=null;document.getElementById('focusCard').hidden=true;}
-    updateCount();if(playback)playback.present(data.state.sim.steps);
+    shownTick=data.state.sim.steps;updateCount();if(playback)playback.present(data.state.sim.steps);
     for(const [logical,res] of pending){
       const entry=entries.find(e=>e.logical===logical);
       if(entry){pending.delete(logical);world.completeSharedLaunch(entry,res);}

@@ -1235,6 +1235,8 @@ export function createWorld(canvas, opts = {}){
     const writeColours=colourKey!==trailColourKey;trailColourKey=colourKey;
     let o = 0, oc = 0;
     for(const e of W.entries){
+      // a shared galaxy may hold more bodies than the trail buffer (2,048 by its rules): the rest go without a trail
+      if(o > trailPos.length - TRAIL_K*6) break;
       const tr = e.trail; if(tr.n < 2) continue;
       const mine = e.mine;
       const isComet = e.sb.comet;

@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { chooseReleaseVersion, compareAlphaTags, git, requireFullHistory, versionPrefix } from './release-version.js';
+import { chooseReleaseVersion, compareTags, git, isLineTag, requireFullHistory, versionPrefix } from './release-version.js';
 import { isPrerelease, verifyTaggedCommit } from './verify-release.js';
 
 it.each([
@@ -12,6 +12,7 @@ it.each([
   ['v1.0.0-alpha.9.4.12/fix', 'v1.0.0-alpha.9.4.12'],
   ['v1.0.0-alpha.09', undefined], ['v1.0.0-alpha.9.04', undefined],
   ['v1.0.0-alpha.9.4oops', undefined], ['Fix v1.0.0-alpha.9', undefined],
+  ['v1.1.0-public', 'v1.1.0'], ['v1.1.0: Public announcement', 'v1.1.0'], ['v1.0.1-provision', undefined],
 ])('reads only a complete leading numeric version from %s', (text, expected) => {
   expect(versionPrefix(text)).toBe(expected);
 });
@@ -31,10 +32,17 @@ it.each([
   [['v1.0.0-alpha.9.1'], { branch: 'v1.0.0-alpha.9' }, 'v1.0.0-alpha.9.1.1'],
   [[], {}, 'v1.0.0-alpha.1'],
   [['v1.0.1', 'v1.0.0', 'v1.0.0-alpha.2.60', 'v1.0.0-alpha.8'], {}, 'v1.0.0-alpha.8.1'],
+  [['v1.0.1', 'v1.0.0-alpha.10.0-rc3'], { branch: 'v1.1.0-public' }, 'v1.1.0'],
+  [['v1.0.1', 'v1.0.0-alpha.10.0-rc3'], { title: 'v1.1.0: Public announcement' }, 'v1.1.0'],
+  [['v1.0.0-alpha.10.0-rc3', 'v1.1.0'], { branch: 'v1.1.0-public' }, 'v1.1.1'],
+  [['v1.0.0-alpha.10.0-rc3', 'v1.1.0', 'v1.1.1'], {}, 'v1.1.2'],
+  [['v1.1.0'], { branch: 'v1.0.0-alpha.11' }, 'v1.1.1'],
+  [['v1.1.0'], { branch: 'v1.2.0-beta.1' }, 'v1.2.0-beta.1'],
+  [['v1.1.0'], { branch: 'v1.0.2-fix' }, 'v1.1.1'],
 ])('allocates the milestone or its increasing dotted successor: %j %j', (tags, request, expected) => {
   const plan = chooseReleaseVersion(tags, request);
   expect(plan.tag).toBe(expected);
-  for (const tag of tags.filter(tag => tag.startsWith('v1.0.0-alpha.'))) expect(compareAlphaTags(plan.tag, tag)).toBeGreaterThan(0);
+  for (const tag of tags.filter(isLineTag)) expect(compareTags(plan.tag, tag)).toBeGreaterThan(0);
 });
 it('explains a stale branch fallback in the forecast', () => {
   expect(chooseReleaseVersion(['v1.0.0-alpha.9'], { branch: 'v1.0.0-alpha.8' }).reason)
@@ -46,10 +54,16 @@ it.each([
   ['v1.0.0-alpha.9', 'v1.0.0-alpha.9.0'],
   ['v1.0.0-alpha.9.2.99', 'v1.0.0-alpha.9.3'],
   ['v1.0.0-alpha.9007199254740992', 'v1.0.0-alpha.9007199254740993'],
+  ['v1.0.0-alpha.10.0-rc3', 'v1.1.0'],
+  ['v1.1.0-alpha.3', 'v1.1.0-beta.1'],
+  ['v1.1.0-beta.9', 'v1.1.0'],
+  ['v1.1.0', 'v1.1.1'],
+  ['v1.9.0', 'v1.10.0'],
+  ['v1.1.0', 'v2.0.0'],
 ])('orders %s below %s using numeric semver precedence', (a, b) => {
-  expect(compareAlphaTags(a, b)).toBe(-1);
-  expect(compareAlphaTags(b, a)).toBe(1);
-  expect(compareAlphaTags(a, a)).toBe(0);
+  expect(compareTags(a, b)).toBe(-1);
+  expect(compareTags(b, a)).toBe(1);
+  expect(compareTags(a, a)).toBe(0);
 });
 it.each(['v1.0.0-alpha.1', 'v1.0.0-alpha.9.4.1', 'v2.3.0-beta.2'])('marks %s as a prerelease', tag => {
   expect(isPrerelease(tag)).toBe(true);
