@@ -1105,7 +1105,7 @@ export function createWorld(canvas, opts = {}){
         e.sb = sim.byId(m.id);
         if(JSON.stringify(e.design)!==JSON.stringify(design)){ materialsChanged=true;e.body.setDesign(design); e.design=design; }
       }
-      e.logical=m.logical; e.home=m.home;e.owner=m.owner;e.mine=m.owner===owner;
+      e.logical=m.logical; e.home=m.home; e.nursery=m.nursery;e.owner=m.owner;e.mine=m.owner===owner;
     }
     const firstSky = skyState.k < 0;
     const jump=noteSkyState(state.sim.steps);
@@ -1933,6 +1933,7 @@ export function createWorld(canvas, opts = {}){
       it.id = e.id;
       it.text = m && m.name ? m.name : '';
       it.anon = !m || !!m.anon || !m.name;
+      it.nursery = !!e.nursery;
       it.x = pr.x; it.y = pr.y;
       it.depth = clamp((dist - 4)/(rig.lim.dMax*1.4), 0, 1);
       it.radius = dist > near ? pxRadius(pos, e.body.visR) : 0;

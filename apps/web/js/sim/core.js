@@ -24,10 +24,11 @@ import {createBus} from './bus.js';
 import {createLedger, admit, record} from './admission.js';
 
 const H = DT * GALAXY_EVERY;
+export const NURSERY_ID = 100000;
 // Bound orbital angles independently of total replay age.
 const phase=(time,rate)=>{const period=2*3.141592653589793/Math.abs(rate);return (time-period*Math.floor(time/period))*rate;};
 const FIELDS = ['id', 'kind', 'type', 'meteor', 'toy', 'group', 'm', 'r', 'comet', 'state', 'escapes', 'owner',
-  'mode', 'host', 'r0', 'v0', 't0', 'mu', 'win', 'hold', 'founded', 'eRef', 'bornStep', 'settled', 'gSlot', 'gStart', 'gFrom', 'gVelocity', 'gPair', 'gRadius', 'gPhase', 'gDirection', 'gTargetFrom', 'gTargetVelocity', 'calmStart', 'calmHost', 'calmFrom', 'calmVelocity', 'calmRadius', 'calmPhase', 'calmDirection'];
+  'mode', 'host', 'r0', 'v0', 't0', 'mu', 'win', 'hold', 'founded', 'eRef', 'bornStep', 'settled', 'gSlot', 'gStart', 'gFrom', 'gVelocity', 'gPair', 'gRadius', 'gPhase', 'gDirection', 'gTargetFrom', 'gTargetVelocity', 'calmStart', 'calmHost', 'calmFrom', 'calmVelocity', 'calmRadius', 'calmPhase', 'calmDirection', 'nursery', 'parent', 'calmPlanet'];
 const MODE_CODE = {n: 1, rail: 2, active: 3, drift: 4};
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const dot = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
@@ -114,6 +115,7 @@ export class Sim {
     this.bodies = this.bodies.filter(x => x !== b);
     for(const k of [...this.contacts.keys()]) if(k.startsWith(b.id + ':') || k.endsWith(':' + b.id)) this.contacts.delete(k);
     this._prim = null; this._ids = null;
+    if(this.bodies.some(o=>o.calmPlanet===b.id))this.topology();
     if(TYPE_RULES[b.kind].primary){
       this.topology();this.retargetGalactic();
       if(b.gPair!==undefined && b.gPair!==null){
@@ -255,9 +257,9 @@ export class Sim {
     for(const s of list){let d=Infinity;for(const o of list)if(o!==s)d=Math.min(d,hypot(...sub(o.p,s.p)));s.railLimit=d*RAIL_SPAN;}
     // A removed/split host releases its bridge before the next KDK, in the current world frame.
     // p/v already include the old host motion; retaining them preserves inertial continuity.
-    for(const b of this.bodies)if((b.calmStart!==undefined && !this.sysById.has(b.calmHost)) ||
+    for(const b of this.bodies)if((b.calmStart!==undefined && !this.sysById.has(b.calmHost)) || (b.calmPlanet!==undefined && !this.byId(b.calmPlanet)) ||
       (!TYPE_RULES[b.kind].primary && b.mode==='rail' && !this.sysById.has(b.host))){
-      b.calmStart=undefined;b.settled=false;b.mode='drift';b.hold=0;accelInto(b,P,this.halo);
+      b.calmStart=undefined;b.calmPlanet=undefined;b.settled=false;b.mode='drift';b.hold=0;accelInto(b,P,this.halo);
     }
     for(const k of pairs) if(!old.has(k)){ const [a, b] = k.split('+').map(Number); this.emit('binary', this.byId(b), {other: this.byId(a), formed: true}); }
     for(const k of old) if(!pairs.has(k)){ const [a, b] = k.split('+').map(Number); if(this.byId(a) && this.byId(b)) this.emit('binary', this.byId(b), {other: this.byId(a), formed: false}); }
@@ -361,7 +363,8 @@ export class Sim {
       const angle=phase(this.t-b.t0,rate),c=cos(angle),s=sin(angle);
       o={p:b.r0.map((x,k)=>x*c+b.v0[k]/rate*s),v:b.v0.map((x,k)=>x*c-b.r0[k]*rate*s)};
     }else o=propagate(b.r0,b.v0,b.mu,this.t-b.t0);
-    for(let k = 0; k < 3; k++){ b.p[k] = zero(s.p[k] + o.p[k]); b.v[k] = zero(s.v[k] + o.v[k]); }
+    const c=b.calmPlanet===undefined?s:this.calmCentre(b)??s;
+    for(let k = 0; k < 3; k++){ b.p[k] = zero(c.p[k] + o.p[k]); b.v[k] = zero(c.v[k] + o.v[k]); }
   }
   syncRails(){ for(const b of this.bodies) if(b.mode === 'rail') this.syncRail(b); }
 
@@ -537,7 +540,7 @@ export class Sim {
     const push = (rr*1.002 - d)/(wa + wb);
     for(let k = 0; k < 3; k++){ a.p[k] -= push*wa*u[k]; b.p[k] += push*wb*u[k]; }
     for(const x of [a, b]){
-      x.calmStart=undefined; x.settled=false;
+      x.calmStart=undefined; x.calmPlanet=undefined; x.settled=false;
       if(x.mode === 'rail'){ x.settled = false; x.mode = 'active'; this.settle(x); }
       else accelInto(x, this.primaries(), this.halo);
     }
@@ -605,63 +608,104 @@ export class Sim {
       b.settled=this.t-b.gStart>=SETTLING.duration;
     }
   }
+  // How many light bodies a star keeps: the fire four, any other two to four, fixed by its id.
+  capacity(s){
+    if(this.central && s.prim.includes(this.central.id)) return SETTLING.family;
+    return SETTLING.family-(Math.imul(s.prim[0]+1,0x9e3779b1)>>>16)%3;
+  }
+  // When every star near a traveller has its family, the traveller lights a star of its own: a nursery star, born beside
+  // it on the next free galactic site. It is part of the simulation, so every client derives it from the same log. Its id
+  // is outside the launch sequence, because recorded launches name their star by id.
+  ignite(b,near){
+    const rel=sub(b.p,near.p),d=hypot(...rel)||1,p=b.p.map((x,k)=>x+rel[k]/d*SETTLING.igniteAt),v=[...near.v];
+    const slot=1+Math.max(0,...this.primaries().map(o=>o.gSlot??0));
+    const id=NURSERY_ID+this.bodies.reduce((n,o)=>o.nursery?Math.max(n,o.id-NURSERY_ID+1):n,0);
+    const star={id,type:'star',p,v,nursery:true,founded:true,gSlot:slot,gStart:this.t,gFrom:[...p],gVelocity:[...v],
+      gPair:null,gRadius:0,gPhase:0,gDirection:1};
+    const next=this.nextId;
+    this.add(star);this.nextId=next;
+    const target=this.galacticTarget(star,this.galacticCentre());star.gTargetFrom=target.p;star.gTargetVelocity=target.v;
+    return this.systems.find(s=>s.prim.includes(id));
+  }
+  // A moon joins the planet it was launched for, when that planet has room and is on (or on its way to) its orbit.
+  beginMoon(b){
+    if(b.kind!=='moon' || b.parent===undefined) return false;
+    const planet=this.byId(b.parent);
+    if(!planet || !['planet','giant'].includes(planet.kind) || !(planet.settled || planet.calmStart!==undefined)) return false;
+    const used=this.bodies.filter(o=>o!==b && o.calmPlanet===planet.id).map(o=>o.calmRadius);
+    const radius=SETTLING.moonOrbits.map(x=>zero(planet.r+x)).find(x=>!used.includes(x));
+    if(radius===undefined) return false;
+    if(b.mode==='rail')this.syncRail(b);
+    const rel=sub(b.p,planet.p),rv=sub(b.v,planet.v);
+    b.calmPlanet=planet.id;b.calmHost=planet.calmHost;b.calmRadius=radius;
+    b.calmPhase=atan2(rel[2],rel[0]);b.calmDirection=rel[0]*rv[2]-rel[2]*rv[0]<0?-1:1;
+    b.calmStart=this.t;b.calmFrom=rel;b.calmVelocity=rv;b.mode='drift';b.eRef=undefined;return true;
+  }
+  // The centre a settling or settled light body turns around: its planet (a moon) or its star's system.
+  calmCentre(b){
+    if(b.calmPlanet===undefined) return this.sysById.get(b.calmHost);
+    const planet=this.byId(b.calmPlanet);return planet && {p:planet.p,v:planet.v,mu:G*planet.m};
+  }
   // The orbits a system offers its light bodies: lanes SETTLING.laneGap apart, from its guard outward.
   // Only the fire, a light body's own captor and systems already on their galactic sites receive bodies:
   // a young compact is still bridging to its own site.
-  laneBounds(s,captor){
+  laneBounds(s,captor,fresh=false){
     const mature=s.prim.every(id=>this.byId(id).gSlot!==undefined),fire=this.central && s.prim.includes(this.central.id);
     if(!mature && !fire && s!==captor) return null;
     // Any system but the fire ends on a site SETTLING.spacing from its neighbours: its orbits stay inside its share
     // of that spacing even while it is still farther away, so two systems' orbits never cross.
-    const upper=fire&&mature?SETTLING.lightRadius:Math.min(SETTLING.lightRadius,s.railLimit*.8,SETTLING.spacing*RAIL_SPAN*.8);
+    // A star lit this moment is still beside its neighbour; its orbits are sized for the site it is heading to.
+    const upper=fire&&mature||fresh?Math.min(SETTLING.lightRadius,fresh?SETTLING.spacing*RAIL_SPAN*.8:Infinity):Math.min(SETTLING.lightRadius,s.railLimit*.8,SETTLING.spacing*RAIL_SPAN*.8);
     const lower=(mature?Math.max(...s.prim.map(id=>TYPE_RULES[this.byId(id).kind].guard))+Math.max(...s.prim.map(id=>this.byId(id).gRadius))*.5:s.guard)+2;
     return upper<lower?null:{lower,upper};
   }
   // Free orbits on the system's lane grid: SETTLING.laneGap apart, anchored on its first orbit (the first body keeps its
   // own distance, so an orbit that is already circular stays exactly as it is), within the system's bounds.
   freeLanes(s,b,bounds,d){
-    const taken=this.bodies.filter(o=>o!==b && o.calmHost===s.id && (o.calmStart!==undefined || o.settled));
+    const taken=this.bodies.filter(o=>o!==b && o.calmHost===s.id && o.calmPlanet===undefined && (o.calmStart!==undefined || o.settled));
     const used=taken.map(o=>o.calmRadius),gap=SETTLING.laneGap;
     const anchor=taken.length?taken[0].calmRadius:Math.max(bounds.lower,Math.min(bounds.upper,d));
     const first=anchor-gap*Math.floor((anchor-bounds.lower)/gap+1e-9),free=[];
-    for(let r=first;r<=bounds.upper+1e-9;r+=gap)if(used.every(x=>Math.abs(x-r)>=gap-1e-9))free.push(zero(r));
+    if(taken.length<this.capacity(s))for(let r=first;r<=bounds.upper+1e-9;r+=gap)if(used.every(x=>Math.abs(x-r)>=gap-1e-9))free.push(zero(r));
     return {free,used};
   }
   beginLight(b){
     if(!this.settling || b.settled || b.calmStart!==undefined || (this.steps-b.bornStep)*DT<=SETTLING.grace) return false;
-    // A genuine bound capture keeps its captor while the captor has a free orbit. Any other light body
-    // settles in the nearest system with a free orbit, so bodies spread over the galaxy's systems instead
-    // of all joining the fire. When every orbit is taken, the captor (or the fire) makes room between them.
+    if(this.beginMoon(b))return true;
+    // A genuine bound capture keeps its captor while the captor has a free orbit. Any other light body settles in the
+    // nearest system with a free orbit. With none within reach it lights its own star, so the galaxy grows into
+    // systems of a few bodies each instead of piling up around one.
     const captured=b.mode==='rail'?this.sysById.get(b.host):null;
-    let host=null,distance=Infinity,lanes=null,crowded=null;
+    let host=null,distance=Infinity,lanes=null,near=null,nearest=Infinity,waiting=false;
     for(const s of this.systems){
-      const bounds=this.laneBounds(s,captured);if(!bounds)continue;
-      const d=hypot(...sub(b.p,s.p)),open=this.freeLanes(s,b,bounds,d);
-      const rank=s===captured?-1:d;
+      const d=hypot(...sub(b.p,s.p));
+      if(d<nearest){near=s;nearest=d;}
+      const bounds=this.laneBounds(s,captured);
+      if(!bounds){waiting=true;continue;}
+      const open=this.freeLanes(s,b,bounds,d),rank=s===captured?-1:d;
       if(open.free.length && rank<distance){host=s;distance=rank;lanes={...open,...bounds,d};}
-      if(s===captured || (!captured && this.central && s.prim.includes(this.central.id)))crowded={s,...open,...bounds,d};
     }
-    if(!host && crowded){host=crowded.s;lanes=crowded;}
+    if(!host && near){
+      // The fire takes its galactic site first; until then a full neighbourhood only waits.
+      if(waiting && this.central && this.central.gSlot===undefined)return false;
+      host=this.ignite(b,near);const bounds=this.laneBounds(host,host,true),d=hypot(...sub(b.p,host.p));
+      if(!bounds)return false;
+      lanes={...this.freeLanes(host,b,bounds,d),...bounds,d};
+    }
     if(!host)return false;
     if(b.mode==='rail')this.syncRail(b);
     const rel=sub(b.p,host.p),rv=sub(b.v,host.v);
     let lane=null;
     // the free orbit nearest to where the body already is
     for(const r of lanes.free)if(lane===null || Math.abs(r-lanes.d)<Math.abs(lane-lanes.d))lane=r;
-    if(lane===null){
-      // Subdivide the widest radial gap instead of refusing dense galaxies a settled orbit.
-      const edges=[lanes.lower,...lanes.used.filter(r=>r>=lanes.lower&&r<=lanes.upper).sort((a,c)=>a-c),lanes.upper];
-      let width=0;
-      for(let i=1;i<edges.length;i++)if(edges[i]-edges[i-1]>width){width=edges[i]-edges[i-1];lane=(edges[i]+edges[i-1])/2;}
-      if(!(width>0))return false;
-    }
+    if(lane===null)return false;
     b.calmRadius=zero(lane);
     b.calmPhase=atan2(rel[2],rel[0]);b.calmDirection=rel[0]*rv[2]-rel[2]*rv[0]<0?-1:1;
     b.calmHost=host.id;b.calmStart=this.t;b.calmFrom=rel;b.calmVelocity=rv;
     b.mode='drift';b.eRef=undefined;return true;
   }
   moveLight(b){
-    const host=this.sysById.get(b.calmHost);
+    const host=this.calmCentre(b);
     if(!host)throw new Error('Topology must release missing light hosts before integration');
     const elapsed=this.t-b.calmStart,rate=b.calmDirection*Math.sqrt(host.mu/cube(b.calmRadius)),a=b.calmPhase+phase(elapsed,rate);
     const target={p:[b.calmRadius*cos(a),0,b.calmRadius*sin(a)],v:[-b.calmRadius*rate*sin(a),0,b.calmRadius*rate*cos(a)]};
@@ -671,7 +715,8 @@ export class Sim {
     for(let k=0;k<3;k++){b.p[k]=zero(host.p[k]+relative.p[k]);b.v[k]=zero(host.v[k]+relative.v[k]);}
     if(elapsed>=SETTLING.duration){
       b.calmStart=undefined;b.settled=true;b.state='free';
-      this.rail(b,host,relative.p,relative.v);this.emit('capture',b,{host:host.id});
+      const system=this.sysById.get(b.calmHost);
+      this.rail(b,{id:system.id,mu:host.mu},relative.p,relative.v);this.emit('capture',b,{host:system.id});
     }
   }
 

@@ -22,7 +22,10 @@ it('keeps every fair launch in one mature galaxy anchored on the fire, including
   expect(rv.reduce((sum,v)=>sum+v*v,0)/2-host.mu/r).toBeLessThan(0);
  }
  // Light bodies spread over the galaxy's systems, each on its own orbit (SETTLING.laneGap apart), never one crowd.
- const orbits=new Map();for(const b of lights){const h=sim.sysById.get(b.host);if(!orbits.has(h.id))orbits.set(h.id,[]);orbits.get(h.id).push(Math.hypot(...b.p.map((p,k)=>p-h.p[k])));}
+ // A moon turns around its planet, close to it, and is not counted among its star's orbits.
+ for(const m of lights.filter(b=>b.calmPlanet!==undefined)){const planet=sim.byId(m.calmPlanet);expect(['planet','giant']).toContain(planet.kind);
+  expect(Math.hypot(...m.p.map((p,k)=>p-planet.p[k]))).toBeLessThan(planet.r+1);}
+ const orbits=new Map();for(const b of lights.filter(b=>b.calmPlanet===undefined)){const h=sim.sysById.get(b.host);if(!orbits.has(h.id))orbits.set(h.id,[]);orbits.get(h.id).push(Math.hypot(...b.p.map((p,k)=>p-h.p[k])));}
  expect(orbits.size).toBeGreaterThanOrEqual(2);expect(orbits.get(fireSystem.id)?.length).toBeGreaterThan(0);
  for(const radii of orbits.values()){radii.sort((a,b)=>a-b);for(let i=1;i<radii.length;i++)expect(radii[i]-radii[i-1]).toBeGreaterThanOrEqual(1.5-1e-6);}
  expect(Math.max(...sim.bodies.map(b=>Math.hypot(...b.p.map((p,k)=>p-fire.p[k]))))).toBeLessThan(60);

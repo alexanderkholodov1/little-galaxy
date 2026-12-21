@@ -321,7 +321,7 @@ function openFocus(e){
   $('#focusKind').classList.toggle('toy', !!e.toy || (!mine && e.sb.comet));
   $('#focusName').textContent = e.name;
   const by = e.maker && !e.maker.anon && e.maker.name ? e.maker.name : null;
-  $('#focusBy').textContent = mine ? t('focus.by.mine', {ago:ago(e.born)}) : e.toy ? t('focus.by.toy')
+  $('#focusBy').textContent = mine ? t('focus.by.mine', {ago:ago(e.born)}) : e.toy ? t('focus.by.toy') : e.nursery ? t('focus.by.nursery')
     : by ? t('focus.by.name', {name:by}) : e.maker ? t('focus.by.anon') : t('focus.by.other');
   card.hidden = false;
   card.classList.remove('pop'); void card.offsetWidth; card.classList.add('pop');

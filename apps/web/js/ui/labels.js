@@ -77,7 +77,7 @@ export function createLabels({root, t}) {
         r = {node, alpha:0, rise:0, text:null, generation:-1, box:null}; records.set(item.id,r);
       }
       r.seen=true; r.item=item; r.order=order++;
-      r.textNext=String(item.anon ? t('labels.anon') : item.text ?? '');
+      r.textNext=String(item.nursery ? t('labels.nursery') : item.anon ? t('labels.anon') : item.text ?? '');
       r.hot=!!(item.hover || item.id===nearest || (pointer?.touch && Math.hypot(item.x-pointer.x,item.y-pointer.y)<=80));
       r.strong=!!(item.focus || r.hot);
       r.changed=r.text!==r.textNext || r.anon!==!!item.anon || r.mine!==!!item.mine || r.generation!==generation;

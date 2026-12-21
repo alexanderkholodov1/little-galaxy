@@ -38,3 +38,14 @@ it('re-simulates a galaxy recorded on the previous live kernel from its log, nev
  expect(()=>new Replay({galaxy:{id:'open',generation:1,epoch:0,kernel:old},checkpoint:{sequence:0,state:'{}'},trusted:true})).toThrow('Superseded');
  expect(()=>new Replay({galaxy:{id:'open',generation:1,epoch:0,kernel:'proto3-unknown'}})).toThrow('Unsupported');
 },60000);
+it('writes the same state whether a replay with new stars was asked for it often, resumed from it, or run whole',async()=>{
+ const {canonicalState}=await import('./checkpoint.js'),{createReplay}=await import('./kernel-routing.js');
+ const whole=openGalaxy(12),end=whole.sim.steps,want=canonicalState(whole.state());
+ expect(whole.sim.bodies.filter(b=>b.nursery).length).toBeGreaterThan(0);
+ const actions=whole.actions,galaxy=whole.galaxy;
+ const often=new Replay({galaxy,actions});for(let t=0;t<end;t+=6000){often.advanceTo(t);often.state();}often.advanceTo(end);
+ expect(canonicalState(often.state())).toBe(want);
+ const born=whole.sim.bodies.find(b=>b.nursery).bornStep,part=new Replay({galaxy,actions});part.advanceTo(born+600);
+ const resumed=createReplay({galaxy,actions:actions.filter(a=>a.sequence>part.sequence),checkpoint:{sequence:part.sequence,state:canonicalState(part.state())},trusted:true});
+ resumed.advanceTo(end);expect(canonicalState(resumed.state())).toBe(want);
+},90000);

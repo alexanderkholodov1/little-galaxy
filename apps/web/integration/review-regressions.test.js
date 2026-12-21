@@ -22,9 +22,11 @@ it('canonicalizes signed zeros in live rails, bridge conditions and JSON snapsho
 it('allocates a different circular path for identical launches into one system',()=>{
  const sim=new Sim();const bodies=Array.from({length:8},()=>sim.add({type:'planet',group:'same',p:[7,0,0],v:[0,0,Math.sqrt(15/7)]}));
  sim.run(7204);for(const b of bodies)expect(b.calmStart).toBeDefined();
- expect(new Set(bodies.map(b=>b.calmRadius)).size).toBe(bodies.length);
  sim.run(120*310);expect(bodies.every(b=>b.settled)).toBe(true);
- for(let i=0;i<bodies.length;i++)for(let j=i+1;j<bodies.length;j++)expect(Math.abs(bodies[i].calmRadius-bodies[j].calmRadius)).toBeGreaterThanOrEqual(.009999999);
+ // The fire keeps four; the rest light stars of their own. Within each system every orbit is its own.
+ const hosts=new Map();for(const b of bodies)hosts.set(b.calmHost,[...(hosts.get(b.calmHost)??[]),b.calmRadius]);
+ expect(hosts.size).toBeGreaterThan(1);
+ for(const radii of hosts.values()){expect(radii.length).toBeLessThanOrEqual(4);for(let i=0;i<radii.length;i++)for(let j=i+1;j<radii.length;j++)expect(Math.abs(radii[i]-radii[j])).toBeGreaterThanOrEqual(1.5-1e-6);}
 });
 it('integrates the very next step after a mid-bridge binary host is removed',()=>{
  const sim=new Sim();const star=sim.add({type:'star',p:[6,0,0],v:[0,0,Math.sqrt(30/6)]});
