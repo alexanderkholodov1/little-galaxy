@@ -1,11 +1,12 @@
 /* global document */
 import {readFile,readdir,mkdir,writeFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
+import {pathToFileURL} from 'node:url';
 import {execFileSync} from 'node:child_process';
 import {chromium,expect} from '@playwright/test';
 import {applyEasyList,blockerMatches,easyListSelectors} from '../tests/ui/blockers.js';
 const require=createRequire(new URL('../apps/web/package.json',import.meta.url));
-const {createServer}=await import(require.resolve('vite'));
+const {createServer}=await import(pathToFileURL(require.resolve('vite')).href);   // a Windows path is not an import URL
 async function sources(dir){
  const files=[];
  for(const entry of await readdir(dir,{withFileTypes:true})){
