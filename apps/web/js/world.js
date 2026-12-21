@@ -935,8 +935,12 @@ export function createWorld(canvas, opts = {}){
     if(launchFrame.anchor !== null && !plan.byId.has(launchFrame.anchor)) launchFrame.anchor = plan.fireId;
   }
   // the galaxy's own clock: frozen skies follow absolute time; live and replayed skies follow the drawn tick
+  // In a timelapse the galaxy keeps turning at its own pace, whatever the playback speed: at 60× the inner systems
+  // would otherwise turn every 2.7 s and a recorded sky's drawn orbits every 0.4 s, a flicker instead of a galaxy.
+  // Launches, captures and membership still follow the playback.
   function galacticTime(){
     if(W.galacticClock) return W.galacticClock();
+    if(W.replay) return W.t;
     if(W.shared && skyState.r !== null) return skyState.r*SEC;
     return sim.t;
   }
@@ -1065,7 +1069,8 @@ export function createWorld(canvas, opts = {}){
     if(e.toy || id === undefined || id === null) return;
     const age = e.born ? Math.max(0, (Date.now() - e.born)/1000) : Infinity;
     const n = Math.min(TRAIL_K, Math.floor(age/TRAIL_EVERY) + 1);
-    const pace = W.replay ? Math.max(1, replay().speed) : 1, step = TRAIL_EVERY*pace;
+    const drawnClock = id === e.id || plan.lanes?.has(e.id);
+    const pace = W.replay && !drawnClock ? Math.max(1, replay().speed) : 1, step = TRAIL_EVERY*pace;
     if(n < 2) return;
     if(id === e.id){
       const a = plan.byId.get(id);
@@ -1174,7 +1179,7 @@ export function createWorld(canvas, opts = {}){
         }
       }
       tr.acc += dt;
-      if(tr.acc >= every || tr.n === 0){
+      if(tr.acc >= (plan.lanes?.has(e.id) ? TRAIL_EVERY : every) || tr.n === 0){
         tr.acc = 0;
         const q = e.body.root.position;
         // a member's trail is kept in its system's frame: it draws the local orbit, not the galactic drift
