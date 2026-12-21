@@ -1,7 +1,7 @@
 import {randomBodyName} from './strings/body-names.js';
 import {setupTheme} from '../integration/theme.js';
 import {startSharedWorld} from '../integration/shared-world.js';
-import {simulationFor} from '../integration/kernel-routing.js';
+import {simulationFor, isRecordedKernel} from '../integration/kernel-routing.js';
 import {setupScreen} from '../integration/screen.js';
 import {recoverWorkshop} from '../integration/draft.js';
 // main.js — Little Galaxy · "Fogata". Orquesta el mundo 3D, el sonido y el vidrio.
@@ -111,11 +111,12 @@ async function boot(){
   try{renderer=createRenderer(canvas);void preloadSky().then(texture=>renderer.initTexture(texture)).catch(()=>{});}
   catch(err){console.error(err);window.__FOG_FAIL?.('webgl');return;}
   const galaxy=await Promise.race([manifest,loading.then(loaded=>loaded.galaxy)]);
-  try{world=createWorld(canvas,{renderer,rm:RM,Simulation:simulationFor(galaxy)});}
+  try{world=createWorld(canvas,{renderer,rm:RM,Simulation:simulationFor(galaxy),lanes:isRecordedKernel(galaxy)});}
   catch(err){console.error(err);window.__FOG_FAIL?.('webgl');return;}
   performance.mark('galaxy-world');
   // measurable from the first drawn sky, which can come before the deferred shader work finishes
   window.__galaxyDiscs = () => world.discPixels();
+  window.__galaxySystems = () => world.systemsInfo(); window.__galaxyFly = id => world.flyToSystem(id);
   window.__galaxyFrame = () => ({discs:world.discBoxes(), band:world.freeBand(), flying:world.isFlying()});
   world.shared=true;world.frame(0);
   const warming=world.prepare();

@@ -17,9 +17,9 @@ it('gives every stellar body and the fire a system, the fire innermost, small bo
  expect(plan.anchorOf.get(17)).toBe(8);expect(plan.anchorOf.get(21)).toBe(8);
  expect(plan.anchorOf.get(20)).toBeNull();expect(plan.nebulae).toEqual([20]);
 });
-it('turns on a flat rotation curve: about 3.5 minutes inside, about 15 at the fair\'s outermost system',()=>{
+it('turns on a flat rotation curve: about 2.7 minutes inside, about 15 at the fair\'s outermost system',()=>{
  const period=a=>2*Math.PI*a.radius/SPEED;
- expect(period(plan.anchors[0])).toBeGreaterThan(180);expect(period(plan.anchors[0])).toBeLessThan(240);
+ expect(period(plan.anchors[0])).toBeGreaterThan(140);expect(period(plan.anchors[0])).toBeLessThan(180);
  expect(period(plan.anchors.at(-1))/60).toBeGreaterThan(14);expect(period(plan.anchors.at(-1))/60).toBeLessThan(16.5);
  const a=plan.anchors[3],p0=anchorAt(a,1000),p1=anchorAt(a,1000+period(a));
  for(let k=0;k<3;k++)expect(p1[k]).toBeCloseTo(p0[k],6);
@@ -27,7 +27,7 @@ it('turns on a flat rotation curve: about 3.5 minutes inside, about 15 at the fa
 it('never lets two systems overlap at any time, and keeps every member inside its system',()=>{
  const scales=systemScales(plan,bodies,30000);
  for(let i=0;i<plan.anchors.length;i++)for(let j=i+1;j<plan.anchors.length;j++)
-  expect(Math.abs(plan.anchors[i].radius-plan.anchors[j].radius)).toBeGreaterThanOrEqual(3*LAYER.systemRadius-1e-9);
+  expect(Math.abs(plan.anchors[i].radius-plan.anchors[j].radius)).toBeGreaterThanOrEqual(2*LAYER.systemRadius-1e-9);   // rings 2R apart: discs of radius R never meet
  for(const T of [0,77,1234.5,86400*3]){
   const drawn=placeGalaxy(plan,bodies,positions,T,{scales,simTime:30000});
   for(const b of bodies){
@@ -63,4 +63,19 @@ it('maps local offsets reversibly and continues a frozen orbit from exactly wher
  expect(at0).toEqual(mapLocal(rel,0.05));
  expect(Math.hypot(later[0],later[2])).toBeCloseTo(Math.hypot(at0[0],at0[2]),9);
  expect(later).not.toEqual(at0);
+});
+it('draws a recorded sky\'s members on orbits of their own, in order of arrival, moons around their planet',async()=>{
+ const {planGalaxy,laneOffset,LAYER}=await import('./galactic-layer.js');
+ const b=(id,kind,x)=>({id,kind,p:[x,0,0],v:[0,0,0],m:1,bornStep:0});
+ const bodies=[b(0,'fogon',0),b(2,'planet',150),b(3,'asteroid',30),b(4,'moon',300),b(5,'star',500),b(6,'planet',502)];
+ const hosts=new Map([[2,[0]],[3,[0]],[4,[0]],[6,[5]]]);
+ const plan=planGalaxy(bodies,new Map(),new Map(),hosts,{lanes:true});
+ expect(plan.lanes.get(2)).toMatchObject({anchor:0,radius:LAYER.laneFirst});
+ expect(plan.lanes.get(3).radius).toBeCloseTo(LAYER.laneFirst+LAYER.laneGap);
+ expect(plan.lanes.get(4)).toMatchObject({planet:2,radius:LAYER.moonOrbits[0]});
+ expect(plan.lanes.get(6)).toMatchObject({anchor:5,radius:LAYER.laneFirst});
+ // inner orbits turn faster; a moon stays beside its planet
+ expect(plan.lanes.get(2).rate).toBeGreaterThan(plan.lanes.get(3).rate);
+ for(const T of [0,7,123]){const m=laneOffset(plan,4,T),p=laneOffset(plan,2,T);expect(Math.hypot(m[0]-p[0],m[2]-p[2])).toBeCloseTo(LAYER.moonOrbits[0]);}
+ expect(planGalaxy(bodies,new Map(),new Map(),hosts).lanes).toBeNull();
 });

@@ -23,3 +23,5 @@ export function createReplay(loaded){
   return replay;
 }
 export function simulationFor(galaxy){return historical(galaxy)?FairSim:Sim;}
+/** A sky replayed by recorded (frozen) code: its small bodies are drawn on orbits of their own (galactic-layer.js). */
+export const isRecordedKernel=galaxy=>historical(galaxy);

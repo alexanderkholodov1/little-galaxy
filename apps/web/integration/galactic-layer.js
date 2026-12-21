@@ -12,17 +12,23 @@
  */
 const TAU = Math.PI*2;
 export const LAYER = Object.freeze({
-  innerRadius: 72,        // the fire's galactic orbit
-  step: 30,               // radial spacing between consecutive systems
-  jitterRadius: 1.5,      // per-body radial jitter (keeps the gap >= step - 2*jitter = 27)
+  innerRadius: 36,        // the fire's galactic orbit
+  step: 21,               // radial spacing between consecutive systems (2·systemRadius + 2·jitterRadius)
+  jitterRadius: 1.5,      // per-body radial jitter (keeps the gap >= step - 2*jitter = 18 = 2*systemRadius)
   jitterAngle: 0.14,      // per-body angular jitter (radians)
-  systemRadius: 9,        // a third of the smallest radial gap: systems never overlap
+  systemRadius: 9,        // half the smallest radial gap: systems never overlap
   liveRadius: 16,         // simulated distance drawn at systemRadius when a system is compact (live rails reach 14)
-  innerPeriod: 210,       // seconds per galactic turn of the innermost system (3.5 min)
+  innerPeriod: 160,       // seconds per galactic turn of the innermost system (about 2.7 min; the outermost about 15)
   patternPeriod: 1200,    // seconds per turn of the dust arms (pattern speed, slower than every system)
   pitch: 0.3,             // arm pitch angle (radians, ~17°)
   mature: [60, 120],      // seconds of simulated age over which a member starts to size its system
   founding: [30, 90],     // seconds of simulated age over which a new stellar body moves out to its own orbit
+  laneFirst: 2.6,         // a recorded sky's first drawn orbit, outside the brightest star's glow
+  laneGap: 1.7,           // between drawn orbits; a planet's moons fit inside it
+  laneLast: 8.6,          // the outermost drawn orbit, inside systemRadius
+  lanePeriod: 24,         // seconds per turn of the first drawn orbit; outer ones turn slower (Kepler, T ∝ r^1.5)
+  moonOrbits: [0.5, 0.75],// a moon's drawn orbit around its planet
+  moonPeriod: 6,          // seconds per turn of a drawn moon
 });
 export const SPEED = TAU*LAYER.innerRadius/LAYER.innerPeriod;   // V, units per second
 export const PATTERN_SPEED = TAU/LAYER.patternPeriod;
@@ -47,7 +53,7 @@ export const angularSpeed = r => SPEED/r;
  * intent's system); homes: Map primary id (string) → home; hosts: Map body id → primary ids of the simulated system the
  * body orbits (see physicalHosts). Toys are not part of the record and are ignored.
  */
-export function planGalaxy(bodies, entries = new Map(), homes = new Map(), hosts = new Map()){
+export function planGalaxy(bodies, entries = new Map(), homes = new Map(), hosts = new Map(), {lanes = false} = {}){
   const stellar = bodies.filter(b => !b.toy && isStellar(b.kind)).sort((a, b) => a.id - b.id);
   const fire = stellar.find(b => b.kind === 'fogon') ?? null;
   const ordered = fire ? [fire, ...stellar.filter(b => b !== fire)] : stellar;
@@ -75,7 +81,49 @@ export function planGalaxy(bodies, entries = new Map(), homes = new Map(), hosts
     const home = entries.get(b.id)?.home;
     anchorOf.set(b.id, home !== undefined && home !== '0' && firstOfHome.has(String(home)) ? firstOfHome.get(String(home)) : fallback);
   }
-  return {anchors, byId, anchorOf, nebulae, fireId:fire ? fire.id : null};
+  return {anchors, byId, anchorOf, nebulae, fireId:fire ? fire.id : null, lanes:lanes ? drawnLanes(bodies, anchorOf, byId) : null};
+}
+/**
+ * A recorded sky (one replayed by a frozen kernel) keeps its true membership but not its orbits: its small bodies drift
+ * in wide chaotic loops that read as a crowd. Each member is drawn instead on a circular orbit of its own in that system,
+ * in order of arrival (body id), so an orbit never changes while the membership holds; inner orbits turn faster. A moon
+ * turns around the planet or giant of its system that arrived last before it (the first one, if it came earlier).
+ * Returns Map body id → {anchor, radius, phase, rate, planet}.
+ */
+function drawnLanes(bodies, anchorOf, byId){
+  const lanes = new Map(), members = new Map(), kind = new Map(bodies.map(b => [b.id, b.kind]));
+  for(const b of [...bodies].sort((x, y) => x.id - y.id)){
+    const anchor = anchorOf.get(b.id);
+    if(anchor === undefined || anchor === null || anchor === b.id) continue;
+    if(!members.has(anchor)) members.set(anchor, []);
+    members.get(anchor).push(b.id);
+  }
+  const rate = r => TAU/LAYER.lanePeriod*Math.pow(LAYER.laneFirst/r, 1.5);
+  for(const [anchor, ids] of members){
+    const planets = ids.filter(id => kind.get(id) === 'planet' || kind.get(id) === 'giant');
+    const moons = new Map(), ringed = [];
+    for(const id of ids){
+      const planet = kind.get(id) === 'moon' && planets.length ? [...planets].reverse().find(p => p < id) ?? planets[0] : undefined;
+      if(planet === undefined){ ringed.push(id); continue; }
+      const count = moons.get(planet) ?? 0; moons.set(planet, count + 1);
+      const radius = LAYER.moonOrbits[count % LAYER.moonOrbits.length] + Math.floor(count/LAYER.moonOrbits.length)*0.25;
+      lanes.set(id, {anchor, radius, phase:unit(id, 7)*TAU, rate:TAU/LAYER.moonPeriod, planet});
+    }
+    const gap = ringed.length > 1 ? Math.min(LAYER.laneGap, (LAYER.laneLast - LAYER.laneFirst)/(ringed.length - 1)) : LAYER.laneGap;
+    ringed.forEach((id, i) => { const radius = LAYER.laneFirst + gap*i; lanes.set(id, {anchor, radius, phase:unit(id, 7)*TAU, rate:rate(radius)}); });
+    void byId;
+  }
+  return lanes;
+}
+/** A drawn orbit's offset from its system's anchor at T galactic seconds (a moon's includes its planet's). */
+export function laneOffset(plan, id, T, out = [0, 0, 0]){
+  const lane = plan.lanes?.get(id);
+  if(!lane){ out[0] = out[1] = out[2] = 0; return out; }
+  const a = lane.phase + lane.rate*T;
+  let x = Math.cos(a)*lane.radius, z = Math.sin(a)*lane.radius;
+  if(lane.planet !== undefined){ const p = laneOffset(plan, lane.planet, T, out); x += p[0]; z += p[2]; }
+  out[0] = x; out[1] = 0; out[2] = z;
+  return out;
 }
 
 /**
@@ -179,7 +227,7 @@ export function frozenOrbit(rel, relV, k, mu, elapsed, out = [0, 0, 0]){
 export function placeGalaxy(plan, bodies, positions, T, {scales, simTime = 0, frozen = null, velocities = null, dt = 1/120} = {}, out = new Map()){
   const at = new Map();
   for(const a of plan.anchors) at.set(a.id, anchorAt(a, T, out.get(a.id) ?? [0, 0, 0]));
-  const tmp = [0, 0, 0], rel = [0, 0, 0];
+  const tmp = [0, 0, 0], rel = [0, 0, 0], lane = [0, 0, 0];
   for(const b of bodies){
     if(b.toy) continue;
     const p = positions.get(b.id); if(!p) continue;
@@ -206,7 +254,12 @@ export function placeGalaxy(plan, bodies, positions, T, {scales, simTime = 0, fr
       if(!ap || !ad){ o[0] = o[1] = o[2] = 0; out.set(b.id, o); continue; }
       rel[0] = p[0] - ap[0]; rel[1] = p[1] - ap[1]; rel[2] = p[2] - ap[2];
       const k = scales?.get(anchorId) ?? LAYER.systemRadius/LAYER.liveRadius;
-      if(frozen){
+      if(plan.lanes?.has(b.id)){
+        // A young launch flies from where it was thrown to its drawn orbit.
+        laneOffset(plan, b.id, T, tmp);
+        const f = smooth(LAYER.mature[0], LAYER.mature[1], simTime - (b.bornStep ?? 0)*dt);
+        if(f < 1){ mapLocal(rel, k, lane); for(let i = 0; i < 3; i++) tmp[i] = lane[i]*(1 - f) + tmp[i]*f; }
+      } else if(frozen){
         const v = velocities?.get(b.id), av = velocities?.get(anchorId);
         const rv = v && av ? [v[0] - av[0], v[1] - av[1], v[2] - av[2]] : [0, 0, 0];
         frozenOrbit(rel, rv, k, (frozen.G ?? 15)*(plan.byId.get(anchorId)?.mass ?? 1), frozen.elapsed, tmp);

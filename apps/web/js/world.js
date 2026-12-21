@@ -1,7 +1,7 @@
 // world.js — un solo mundo 3D: la galaxia, el banco del taller y la plataforma de lanzamiento
 // viven en la misma escena. Pasar de una pantalla a otra es mover la cámara, nunca cortar.
 import * as THREE from 'three';
-import {LAYER, planGalaxy, physicalHosts, placeGalaxy, systemScales, anchorAt, galaxyRadius, mapLocal, unmapLocal, frozenOrbit, armAngle, patternAngle} from '../integration/galactic-layer.js';
+import {LAYER, planGalaxy, physicalHosts, placeGalaxy, systemScales, anchorAt, galaxyRadius, mapLocal, unmapLocal, frozenOrbit, laneOffset, armAngle, patternAngle} from '../integration/galactic-layer.js';
 import {restoreCoordinates} from '../integration/replay-coordinates.js';
 import {Sim, predict, elements, propagate} from './sim/index.js';
 import {Body, GALAXY_SCALE, TYPE_INFO, glowTex, raysTex, sprite, NOISE, mulberry} from './bodies.js';
@@ -918,16 +918,18 @@ export function createWorld(canvas, opts = {}){
     const homes = W.sharedHomes || new Map();
     const meta = new Map(W.entries.filter(e => !e.toy).map(e => [e.id, {home:e.home}]));
     if(!glide) launchedFrom.clear();
-    plan = planGalaxy(sim.bodies.filter(b => !b.toy), meta, homes, physicalHosts(sim, {previous:launchedFrom}));
+    plan = planGalaxy(sim.bodies.filter(b => !b.toy), meta, homes, physicalHosts(sim, {previous:launchedFrom}), {lanes:!!opts.lanes});
     scalesGoal = systemScales(plan, sim.bodies.filter(b => !b.toy), sim.t, SEC);
     for(const [id, k] of scalesGoal) if(!scales.has(id)) scales.set(id, k);
     for(const id of [...scales.keys()]) if(!scalesGoal.has(id)) scales.delete(id);
     for(const e of W.entries){
       const id = e.toy ? undefined : plan.anchorOf.get(e.id);
       if(!glide) e.glide = null;
-      if(id !== e.anchorId){
+      // a drawn orbit that changes (a recorded sky's membership changed) glides too, and its trail is redrawn
+      const lane = plan.lanes?.get(e.id), laneKey = lane ? `${lane.radius}:${lane.planet ?? ''}` : '';
+      if(id !== e.anchorId || laneKey !== e.laneKey){
         e.reanchored = glide && !RM && e.anchorId !== undefined && e.anchorId !== null && id !== undefined && id !== null;
-        e.anchorId = id; if(e.trail.n) orbitTrail(e);
+        e.anchorId = id; e.laneKey = laneKey; if(e.trail.n) orbitTrail(e);
       }
     }
     if(launchFrame.anchor !== null && !plan.byId.has(launchFrame.anchor)) launchFrame.anchor = plan.fireId;
@@ -1068,6 +1070,10 @@ export function createWorld(canvas, opts = {}){
     if(id === e.id){
       const a = plan.byId.get(id);
       for(let i = 0; i < n; i++){ anchorAt(a, galT - (n - 1 - i)*step, _ga); tr.buf[i*3] = _ga[0]; tr.buf[i*3+1] = _ga[1]; tr.buf[i*3+2] = _ga[2]; }
+      tr.head = n % TRAIL_K; tr.n = n; return;
+    }
+    if(plan.lanes?.has(e.id)){
+      for(let i = 0; i < n; i++){ laneOffset(plan, e.id, galT - (n - 1 - i)*step, _ga); tr.buf[i*3] = _ga[0]; tr.buf[i*3+1] = _ga[1]; tr.buf[i*3+2] = _ga[2]; }
       tr.head = n % TRAIL_K; tr.n = n; return;
     }
     const host = sim.byId(id); if(!host) return;
