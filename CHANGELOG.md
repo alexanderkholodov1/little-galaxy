@@ -26,7 +26,7 @@
   recorded moments (one each simulated minute) instead of re-simulating, so it keeps its
   speed late in the fair; if a moment cannot be fetched it goes on simulating from the
   nearest moment it holds.
-- Zoomed onto a body or a system of a recorded sky, a round back button returns to the
+- Zoomed onto a body or a system of a recorded sky, a round arrow button returns to the
   whole galaxy instead of the exit. Seeing the whole galaxy frames it closer and ignores
   open cards. The galaxy dust no longer jumps up close (its angle is wrapped to one turn
   before it reaches the GPU).
@@ -37,8 +37,11 @@
 - Small phones: the timelapse controls take less of the screen and the six speeds share
   one row. The About panel has a near-solid ground, legible where the browser draws no
   blur.
-- Release versions continue from v1.1.0: a stable release merged again takes the next
-  patch. The old v1.0.0 and v1.0.1 tags stay outside the line.
+- Releases follow CASPIAN's versioning: a merge releases the number its pull request names
+  (its title, else its milestone branch's target), and nothing invents one; any other build is
+  named by `git describe` from the last release.
+- The title screen shows the galaxy centred behind the title, at a natural perspective; the
+  resting view frames the bodies, closer, with the arms reaching past the screen's edges.
 - CI and the release run on Ubuntu 24.04 (Playwright's Chromium does not support the
   newer `ubuntu-latest` image).
 

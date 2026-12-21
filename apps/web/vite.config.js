@@ -9,9 +9,9 @@ export default defineConfig(({ command, mode }) => {
   const env = loadBuildEnv(process.cwd(), mode);
   assertProductionEnv(command, mode, env);
   const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
-  const metadata = createVersionFile(pkg, env, () => execFileSync('git', ['rev-parse', 'HEAD'], {
-    encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'],
-  }));
+  const gitText = args => execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  const metadata = createVersionFile(pkg, env, () => gitText(['rev-parse', 'HEAD']),
+    () => gitText(['describe', '--tags', '--match', 'v[0-9]*', '--abbrev=7']));
   return {
     base: '/little-galaxy/',
     build: {rolldownOptions: {input: {game: fileURLToPath(new URL('./index.html', import.meta.url)), admin: fileURLToPath(new URL('./admin.html', import.meta.url))}}},

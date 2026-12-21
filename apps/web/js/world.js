@@ -33,7 +33,9 @@ const TYPE_SCALE = {blackhole:0.95, star:0.75, binary:0.7, pulsar:0.7, giant:0.4
 // that grew them as the camera moved away drew planets inside their stars from afar (operator, 2026-12-21).
 const TYPE_FLOOR = {blackhole:2.2, star:2, binary:2, pulsar:1.8, giant:1.4, planet:1.2, moon:1, asteroid:1, comet:1.2, nebula:6};
 const FIRE_FLOOR = 2.4;
-const HOME_FILL = 0.8;       // fraction of the conservative disc-fit distance the resting view keeps
+const HOME_FILL = {portrait:0.58, landscape:0.7}; // fraction of the conservative disc-fit distance the resting view keeps
+const HOME_NEAR = 2.1;       // the resting view stays this many galaxy radii away: closer, perspective swells the near rim
+const RIM_LIFT = 0.35;       // share of the rim-centring lift kept: the core stays near the middle of the free band
 const FIRE_CORE = 0.56;       // the fire's core (radius 1.25 at scale 1) drawn at the simulation's proportion
 const LIVE_K = LAYER.systemRadius/LAYER.liveRadius;
 const SEC = 1/120;            // one simulation tick in seconds (both kernels)
@@ -637,13 +639,16 @@ export function createWorld(canvas, opts = {}){
     const elHome = portrait ? 0.95 : 0.7;
     const benchType = W.benchBody ? W.benchBody.d.type : 'planet';
     const bd = (TYPE_INFO[benchType] || TYPE_INFO.planet).bench * (portrait ? 1.85 : 1.4);
-    const R = W.galR;
-    // The whole galaxy fits the free band, its near and far rims at equal margins from the band's edges.
+    // The bodies fit the free band: the outermost system and its orbits (galR keeps 1.6 system radii of margin, the
+    // dust arms reach beyond it), so the arms spill past the screen's edges behind them (operator, 2026-12-21:
+    // "el zoom out sigue siendo muy grande que no se ve mucho")
+    const R = W.galR - LAYER.systemRadius*0.6;
     const bandH = Math.max(0.35, W.band.bottom - W.band.top);
     // the disc fit is conservative (every rim point at its widest, plus margins); the bodies sit inside it, so the resting
     // view comes closer and the galaxy fills its band (operator, 2026-12-21: the whole galaxy was drawn too far away)
-    const dist = fitDisc(R, elHome, bandH)*HOME_FILL;
-    const home = {target:new THREE.Vector3(0, 0, 0), az:0.42, el:elHome, dist, shift:{x:0, y:bandShift() + rimShift(R, elHome, dist)}};
+    // operator, 2026-12-21: the title screen showed the galaxy close, swollen and pushed to the top ("un angulo raro")
+    const dist = Math.max(fitDisc(R, elHome, bandH)*HOME_FILL[portrait ? 'portrait' : 'landscape'], R*HOME_NEAR);
+    const home = {target:new THREE.Vector3(0, 0, 0), az:0.42, el:elHome, dist, shift:{x:0, y:bandShift() + rimShift(R, elHome, dist)*RIM_LIFT}};
     W.homeDist = home.dist; rig.lim.dMax = Math.max(rig.lim.dMax, home.dist*1.6);
     return {
       home,
@@ -2006,6 +2011,7 @@ export function createWorld(canvas, opts = {}){
     // where each body is drawn (CSS pixels) and the free band it is framed in (fractions of the canvas height)
     discBoxes: () => W.entries.filter(e => !e.toy).map(e => { const p = project(e.body.root.position); return {x:p.x, y:p.y, r:pxRadius(e.body.root.position, e.body.visR)}; }),
     freeBand: () => ({...W.band, vh:W.vh}),
+    cameraState:()=>({az:rig.az,el:rig.el,dist:rig.dist,goal:{az:rig.goal.az,el:rig.goal.el,dist:rig.goal.dist},shift:{...rig.shift},band:{...W.band},mode:W.mode,homeAuto,home:views().home.dist}),
     applySharedState, completeSharedLaunch, failSharedLaunch,
     addEntry, removeEntry, orbitOf, systemsInfo, flyToSystem, serialize, loadGalaxy, setBenchDesign, moveBenchToPad, moveBenchBack, startAurora, sparks, warm,
     enterToss, exitToss, loadToy,

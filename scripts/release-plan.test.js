@@ -2,51 +2,35 @@ import { expect, it } from 'vitest';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { chooseReleaseVersion, compareTags, git, isLineTag, requireFullHistory, versionPrefix } from './release-version.js';
+import { chooseReleaseVersion, compareTags, git, isLineTag, requireFullHistory } from './release-version.js';
 import { isPrerelease, verifyTaggedCommit } from './verify-release.js';
 
 it.each([
-  ['v1.0.0-alpha.9', 'v1.0.0-alpha.9'],
-  ['v1.0.0-alpha.9-close', 'v1.0.0-alpha.9'],
-  ['v1.0.0-alpha.9.4: Finish tests', 'v1.0.0-alpha.9.4'],
-  ['v1.0.0-alpha.9.4.12/fix', 'v1.0.0-alpha.9.4.12'],
-  ['v1.0.0-alpha.09', undefined], ['v1.0.0-alpha.9.04', undefined],
-  ['v1.0.0-alpha.9.4oops', undefined], ['Fix v1.0.0-alpha.9', undefined],
-  ['v1.1.0-public', 'v1.1.0'], ['v1.1.0: Public announcement', 'v1.1.0'], ['v1.0.1-provision', undefined],
-])('reads only a complete leading numeric version from %s', (text, expected) => {
-  expect(versionPrefix(text)).toBe(expected);
-});
-
-it.each([
-  [['v1.0.0-alpha.8'], { branch: 'v1.0.0-alpha.9-close' }, 'v1.0.0-alpha.9'],
-  [['v1.0.0-alpha.8'], { title: 'v1.0.0-alpha.9: Close the fair' }, 'v1.0.0-alpha.9'],
-  [['v1.0.0-alpha.8'], { branch: 'v1.0.0-alpha.9.4', title: 'v1.0.0-alpha.10: Later' }, 'v1.0.0-alpha.9.4'],
-  [['v1.0.0-alpha.9'], { branch: 'v1.0.0-alpha.9-close' }, 'v1.0.0-alpha.9.1'],
-  [['v1.0.0-alpha.9', 'v1.0.0-alpha.9.1'], { branch: 'v1.0.0-alpha.9' }, 'v1.0.0-alpha.9.2'],
-  [['v1.0.0-alpha.9', 'v1.0.0-alpha.9.1', 'v1.0.0-alpha.9.3.4'], { branch: 'v1.0.0-alpha.9' }, 'v1.0.0-alpha.9.4'],
-  [['v1.0.0-alpha.9.4'], { branch: 'v1.0.0-alpha.9.4' }, 'v1.0.0-alpha.9.4.1'],
-  [['v1.0.0-alpha.8'], {}, 'v1.0.0-alpha.8.1'],
-  [['v1.0.0-alpha.8.1'], {}, 'v1.0.0-alpha.8.1.1'],
-  [['v1.0.0-alpha.8', 'v1.0.0-alpha.9'], { branch: 'v1.0.0-alpha.8' }, 'v1.0.0-alpha.9.1'],
-  [['v1.0.0-alpha.9.4'], { title: 'v1.0.0-alpha.9.2: Old work' }, 'v1.0.0-alpha.9.4.1'],
-  [['v1.0.0-alpha.9.1'], { branch: 'v1.0.0-alpha.9' }, 'v1.0.0-alpha.9.1.1'],
-  [[], {}, 'v1.0.0-alpha.1'],
-  [['v1.0.1', 'v1.0.0', 'v1.0.0-alpha.2.60', 'v1.0.0-alpha.8'], {}, 'v1.0.0-alpha.8.1'],
-  [['v1.0.1', 'v1.0.0-alpha.10.0-rc3'], { branch: 'v1.1.0-public' }, 'v1.1.0'],
-  [['v1.0.1', 'v1.0.0-alpha.10.0-rc3'], { title: 'v1.1.0: Public announcement' }, 'v1.1.0'],
-  [['v1.0.0-alpha.10.0-rc3', 'v1.1.0'], { branch: 'v1.1.0-public' }, 'v1.1.1'],
-  [['v1.0.0-alpha.10.0-rc3', 'v1.1.0', 'v1.1.1'], {}, 'v1.1.2'],
-  [['v1.1.0'], { branch: 'v1.0.0-alpha.11' }, 'v1.1.1'],
-  [['v1.1.0'], { branch: 'v1.2.0-beta.1' }, 'v1.2.0-beta.1'],
-  [['v1.1.0'], { branch: 'v1.0.2-fix' }, 'v1.1.1'],
-])('allocates the milestone or its increasing dotted successor: %j %j', (tags, request, expected) => {
+  [{ branch: 'v1.0.0-alpha.10.0-rc3/toward-v1.1.0' }, 'v1.1.0'],
+  [{ branch: 'v1.1.0/toward-v1.2.0', title: 'Galaxy of systems' }, 'v1.2.0'],
+  [{ branch: 'v1.1.0/toward-v1.2.0', title: 'v1.2.0-beta.1: First beta' }, 'v1.2.0-beta.1'],
+  [{ branch: 'v1.2.0-beta.1-014-fix-sky', title: 'v1.2.0-beta.1.1: Patch' }, 'v1.2.0-beta.1.1'],
+  [{ branch: 'v1.1.0-014-fix-sky', title: 'v1.1.1: Patch' }, 'v1.1.1'],
+  [{ title: 'v1.1.0 Public release' }, 'v1.1.0'],
+])('releases the number the pull request names: %j', (request, expected) => {
+  const tags = ['v1.0.1', 'v1.0.0-alpha.10.0-rc3', 'v1.0.0-alpha.9'];
+  if (expected.startsWith('v1.2.0') || expected === 'v1.1.1') tags.push('v1.1.0');
+  if (expected === 'v1.2.0-beta.1.1') tags.push('v1.2.0-beta.1');
   const plan = chooseReleaseVersion(tags, request);
   expect(plan.tag).toBe(expected);
   for (const tag of tags.filter(isLineTag)) expect(compareTags(plan.tag, tag)).toBeGreaterThan(0);
 });
-it('explains a stale branch fallback in the forecast', () => {
-  expect(chooseReleaseVersion(['v1.0.0-alpha.9'], { branch: 'v1.0.0-alpha.8' }).reason)
-    .toContain('Requested v1.0.0-alpha.8 is lower than newest v1.0.0-alpha.9; fall back');
+it.each([
+  [{}, 'Name the release'],
+  [{ branch: 'v1.0.0-alpha.10.0-rc3/42-polish-sky' }, 'Name the release'],
+  [{ title: 'v1.0.0-alpha.11: The old line' }, 'Name the release'],
+  [{ title: 'v1.0.0-alpha.10.0-rc4: An rc' }, 'Name the release'],
+  [{ title: 'Fix v1.1.0' }, 'Name the release'],
+  [{ title: 'v1.1.0: Again' }, 'already released'],
+  [{ title: 'v1.0.9: Below' }, 'Name the release'],
+  [{ title: 'v1.1.0-beta.3: Below the release' }, 'must be above the newest release v1.1.0'],
+])('never invents a number: %j', (request, message) => {
+  expect(() => chooseReleaseVersion(['v1.0.0-alpha.10.0-rc3', 'v1.1.0'], request)).toThrow(message);
 });
 it.each([
   ['v1.0.0-alpha.9', 'v1.0.0-alpha.10'],

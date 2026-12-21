@@ -116,7 +116,7 @@ async function boot(){
   performance.mark('galaxy-world');
   // measurable from the first drawn sky, which can come before the deferred shader work finishes
   window.__galaxyDiscs = () => world.discPixels();
-  window.__galaxySystems = () => world.systemsInfo(); window.__galaxyFly = id => world.flyToSystem(id);
+  window.__galaxySystems = () => world.systemsInfo(); window.__galaxyFly = id => world.flyToSystem(id); window.__galaxyCam = () => world.cameraState();
   window.__galaxyFrame = () => ({discs:world.discBoxes(), band:world.freeBand(), flying:world.isFlying()});
   world.shared=true;world.frame(0);
   const warming=world.prepare();
@@ -207,6 +207,8 @@ async function boot(){
       if(r.width < 1 || r.height < 1 || (r.height > h*0.32 && r.bottom < h - 1)) continue;
       // a body's card or the About panel sits over the galaxy; framing around it zoomed the whole galaxy far out
       if(el.closest('#focusCard, #credits')) continue;
+      // the title screen floats over the galaxy, which fills the whole screen behind it
+      if(el.closest('#welcome')) continue;
       if(el.checkVisibility && !el.checkVisibility({opacityProperty:true, visibilityProperty:true})) continue;
       const mid = (r.top + r.bottom)/2;
       // above: only the header's controls (an opened card there must not move the galaxy); below: controls and panels

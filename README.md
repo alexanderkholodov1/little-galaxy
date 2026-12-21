@@ -198,18 +198,11 @@ emergency controls, privacy and publication safeguards retain their fast regress
 when changing version/chunk recovery, then verify a deployed preview and actual phones. Browser freeze
 simulation and a phone-sized viewport do not certify hardware behavior.
 
-Shipping merges choose their version from the PR head branch's leading `v1.0.0-alpha.N[.M...]`
-(or the title if the branch has no version). A free requested tag releases exactly as named:
-`v1.0.0-alpha.9-close` releases alpha.9. Repeated merges of that milestone use alpha.9.1, then
-alpha.9.2. An unversioned merge continues below the newest active tag (alpha.8 → alpha.8.1).
-An older milestone falls back below the newest tag and says so in the PR forecast. Every newly
-allocated version sorts above reserved active alpha releases using numeric semver precedence;
-historical stable tags do not override the current alpha line.
-
-Nobody edits a package version, counter or release label. The allocator honours an exact
-`v1.0.0-alpha.10.0-rc1` branch/title request, including its `-rcN` suffix. Main resolves the
-merged PR, refreshes tags and reserves the exact-commit tag with collision retries. Docs-only
-merges explicitly skip. See [automatic releases](docs/automatic-releases.md).
+A merge to main releases the number the pull request names: its title `vX.Y.Z: …`, else its
+milestone branch's target `<origin>/toward-vX.Y.Z` (caspian-kb `system/versioning.md`). Nothing
+invents a number: none, or one already released, fails. Any other build is named by `git describe`.
+Main resolves the merged PR, refreshes tags and reserves the exact-commit tag. Docs-only merges
+explicitly skip. See [automatic releases](docs/automatic-releases.md).
 
 Run `pnpm check` locally: lint, typecheck, unit, physics and release build/privacy, sequentially.
 GitHub runs this same command in one job, retaining rehearsal verdicts on `rehearsal/**` pushes.
@@ -228,8 +221,8 @@ Windows also requires the local hub port 4400 to be free.
 
 
 On merge, the automatic version becomes an exact-commit tag. An existing tag on the same commit
-resumes the release; it never silently skips shipping changes. The guard verifies the automatic
-numeric milestone line, main first-parent history and increasing version precedence. The build passes `RELEASE_TAG` through Turbo into Vite to
+resumes the release; it never silently skips shipping changes. The guard verifies the release
+line, main first-parent history and increasing version precedence. The build passes `RELEASE_TAG` through Turbo into Vite to
 stamp the runtime and `version.json`, independently of package.json. It builds with the production
 public config and privacy gate, packs `galaxy-dist-<tag>.tar.gz`, and attaches `version.json` and
 `SHA256SUMS`. First, a seven-day `release-<tag>` preview channel must serve that exact

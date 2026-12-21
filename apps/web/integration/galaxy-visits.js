@@ -49,7 +49,7 @@ export function galaxyVisits({store,replayMode,base=import.meta.env.BASE_URL}){
    // Zoomed onto a body or a system, the way back is to the whole galaxy, not out of it (operator, 2026-12-21).
    // a round arrow only: it must not look like the exit chip it stands in for (operator, 2026-12-21)
    const zoomBack=document.createElement('button');zoomBack.type='button';zoomBack.className='icon-btn glass';zoomBack.id='zoomBack';
-   zoomBack.innerHTML='<svg aria-hidden="true"><use href="#i-back"/></svg>';
+   zoomBack.innerHTML='<svg aria-hidden="true"><use href="#i-chevron-left"/></svg>';
    zoomBack.setAttribute('aria-label',say('record.back.galaxy.aria'));zoomBack.onclick=()=>document.getElementById('btnRecenter')?.click();
    nav.append(zoomBack,back,info);
    if(author)nav.append(author);
