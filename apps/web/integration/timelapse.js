@@ -45,6 +45,8 @@ export function setupTimelapse({loaded,request,now}){
   controls.append(play,speeds,clock);
   const scrub=document.createElement('input');scrub.type='range';scrub.min='0';scrub.max=String(duration);scrub.value='0';scrub.step='1';scrub.id='replayScrub';
   footer.append(controls,scrub);document.body.append(footer);
+  // a body's card opens above the controls, whatever height they wrap to (timelapse.css)
+  if(typeof ResizeObserver==='function')new ResizeObserver(()=>document.documentElement.style.setProperty('--ruler-h',`${Math.ceil(footer.getBoundingClientRect().height)}px`)).observe(footer);
   let presented=duration,pending=null;
   function seek(tick,resume=playback.playing){
     playback.pause();playback.seek(tick);pending={tick:playback.position,resume};

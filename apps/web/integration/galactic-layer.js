@@ -17,7 +17,7 @@ export const LAYER = Object.freeze({
   jitterRadius: 1.5,      // per-body radial jitter (keeps the gap >= step - 2*jitter = 18 = 2*systemRadius)
   jitterAngle: 0.14,      // per-body angular jitter (radians)
   systemRadius: 9,        // half the smallest radial gap: systems never overlap
-  liveRadius: 16,         // simulated distance drawn at systemRadius when a system is compact (live rails reach 14)
+  liveRadius: 12,         // simulated distance drawn at systemRadius when a system is compact (light orbits reach 14, eased in)
   innerPeriod: 160,       // seconds per galactic turn of the innermost system (about 2.7 min; the outermost about 15)
   patternPeriod: 1200,    // seconds per turn of the dust arms (pattern speed, slower than every system)
   pitch: 0.3,             // arm pitch angle (radians, ~17°)

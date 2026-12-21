@@ -44,7 +44,7 @@ it('is a pure function of the record and the time, and leaves the record untouch
  expect([...a]).toEqual([...b]);expect(JSON.stringify(bodies)).toBe(before);
 });
 it('draws a compact live system at a constant scale and grows a young star out of the system it was launched from',()=>{
- const live=[{id:0,kind:'fogon',m:1,bornStep:0,p:[0,0,0]},{id:1,kind:'planet',m:1e-3,bornStep:0,p:[10,0,0]},{id:2,kind:'star',m:1,bornStep:120*100,p:[12,0,0]}];
+ const live=[{id:0,kind:'fogon',m:1,bornStep:0,p:[0,0,0]},{id:1,kind:'planet',m:1e-3,bornStep:0,p:[10,0,0]},{id:2,kind:'star',m:1,bornStep:120*100,p:[11,0,0]}];
  const lp=planGalaxy(live,new Map([[1,{home:'0'}],[2,{home:'0'}]]),new Map([['2','0']]));
  expect(systemScales(lp,live,200).get(0)).toBe(LAYER.systemRadius/LAYER.liveRadius);
  const pos=new Map(live.map(b=>[b.id,b.p])),young=placeGalaxy(lp,live,pos,500,{simTime:100+5}),old=placeGalaxy(lp,live,pos,500,{simTime:100+200});

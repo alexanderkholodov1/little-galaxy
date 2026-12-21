@@ -29,8 +29,10 @@ const TOY_MAX = 12;           // juguetes (lanzar por lanzar) vivos a la vez
 // Multiplies GALAXY_SCALE and the design's own size. FLOOR: the smallest drawn radius in CSS pixels, so a body seen from
 // across the galaxy stays a readable finding-chart symbol of its kind.
 const TYPE_SCALE = {blackhole:0.95, star:0.75, binary:0.7, pulsar:0.7, giant:0.42, planet:0.36, moon:0.26, asteroid:0.22, comet:0.3, nebula:4.2};
-const TYPE_FLOOR = {blackhole:12, star:9.5, binary:9.5, pulsar:6, giant:6.4, planet:5, moon:4.6, asteroid:4.3, comet:5, nebula:16};
-const FIRE_FLOOR = 10.5;
+// Smallest drawn radius in CSS pixels, only so a body never vanishes below a pixel. Bodies keep their true size: a floor
+// that grew them as the camera moved away drew planets inside their stars from afar (operator, 2026-12-21).
+const TYPE_FLOOR = {blackhole:2.2, star:2, binary:2, pulsar:1.8, giant:1.4, planet:1.2, moon:1, asteroid:1, comet:1.2, nebula:6};
+const FIRE_FLOOR = 2.4;
 const FIRE_CORE = 0.56;       // the fire's core (radius 1.25 at scale 1) drawn at the simulation's proportion
 const LIVE_K = LAYER.systemRadius/LAYER.liveRadius;
 const SEC = 1/120;            // one simulation tick in seconds (both kernels)

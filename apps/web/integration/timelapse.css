@@ -80,3 +80,7 @@ body:has(#recordInformation[open]) #timeRuler{display:none !important}
 body[data-recorded="true"] .layer[data-layer="home"] .dock{display:none}
 html[data-ui-theme="light"] .galaxyVisit{background:#fff1de;color:#182030}
 html[data-ui-theme="light"] #recordInformation{background:#fff1de;color:#182030}
+
+/* A body's card opens above a recorded sky's bottom button and above the timelapse controls, never under them. */
+body[data-recorded="true"]:not([data-replay="true"]) .focus{position:fixed;z-index:37;bottom:calc(98px + var(--sb))}
+body[data-replay="true"] .focus{position:fixed;z-index:37;bottom:calc(var(--ruler-h, 200px) + 12px + var(--sb))}

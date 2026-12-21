@@ -12,6 +12,7 @@ import {observeAction} from './homes.js';
 const openSession=async options=>(await import('./session.js')).openSession(options);
 import {launchIntent} from './replay.js';
 import {unpackLoaded} from './checkpoint.js';
+import {bundledOpening} from './opening-state.js';
 import {loadCertifiedTimeline,loadRecordedMoment,recordedEnd} from './certified-timeline.js';
 export function createSharedStore({galaxyId=null,booth=false,readOnly=false,replay=false,session=openSession}={}){
   let backend,loaded,stops=[],member='',selection,stopped=false;
@@ -34,6 +35,7 @@ export function createSharedStore({galaxyId=null,booth=false,readOnly=false,repl
         if(next&&loaded?.galaxy.id===next.id){loaded.galaxy=next;emit('manifest',next);}
       },error=>emit('error',error)));
       loaded=await unpackLoaded(await backend.store.loadGalaxy(S.galaxyId));
+      if(!replay)loaded=await bundledOpening(loaded)??loaded;
       // The shared loader already verifies this endpoint. Ordinary visits do not need the
       // scrubbing index or another restoration of the same state before their first frame.
       let atEndpoint=false;
