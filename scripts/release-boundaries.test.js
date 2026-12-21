@@ -89,12 +89,12 @@ it('uses PR metadata to reserve the exact merge SHA and resumes it on retry', as
     git(root, 'push', 'origin', 'main', '--tags');
     const env = { ...process.env, GITHUB_OUTPUT: path.join(root, 'outputs'), GITHUB_STEP_SUMMARY: path.join(root, 'summary'),
       RELEASE_BASE_SHA: base, GITHUB_SHA: sha, GITHUB_REPOSITORY: 'fixture/galaxy',
-      RELEASE_HEAD_BRANCH: 'v1.0.0-alpha.9-close', RELEASE_PR_TITLE: 'Close',
-      PR_PAYLOAD: JSON.stringify([[{ merged_at: '2026-10-25', merge_commit_sha: sha, base: { ref: 'main' }, head: { ref: 'v1.0.0-alpha.9-close' }, title: 'Close' }]]),
+      RELEASE_HEAD_BRANCH: 'v1.0.0-alpha.8/toward-v1.1.0', RELEASE_PR_TITLE: 'Public release',
+      PR_PAYLOAD: JSON.stringify([[{ merged_at: '2026-10-25', merge_commit_sha: sha, base: { ref: 'main' }, head: { ref: 'v1.0.0-alpha.8/toward-v1.1.0' }, title: 'v1.1.0: Public release' }]]),
       REMOTE: remote, RECORD: path.join(root, 'calls') };
     const run = command => spawnSync('bash', ['-e', '-o', 'pipefail', '-c', command], { cwd: root, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
     expect(run('node scripts/check-release-version.js --preview').status).toBe(0);
-    expect(await readFile(env.GITHUB_STEP_SUMMARY, 'utf8')).toContain('Forecast: **v1.0.0-alpha.9**');
+    expect(await readFile(env.GITHUB_STEP_SUMMARY, 'utf8')).toContain('Forecast: **v1.1.0**');
     await writeFile(path.join(root, 'gh'), `#!/usr/bin/env node
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -110,7 +110,7 @@ execFileSync('git', ['--git-dir', process.env.REMOTE, 'tag', tag, sha], { stdio:
     const command = step(merge, 'Choose the automatic version for this merged commit');
     const allocated = run(command);
     expect(allocated.status, allocated.stderr).toBe(0);
-    expect(await readFile(env.GITHUB_OUTPUT, 'utf8')).toContain('tag=v1.0.0-alpha.9');
+    expect(await readFile(env.GITHUB_OUTPUT, 'utf8')).toContain('tag=v1.1.0');
     const retried = run(command);
     expect(retried.status, retried.stderr).toBe(0);
     expect(await readFile(env.GITHUB_OUTPUT, 'utf8')).toContain('create=true');
@@ -118,7 +118,7 @@ execFileSync('git', ['--git-dir', process.env.REMOTE, 'tag', tag, sha], { stdio:
     expect(await readFile(env.GITHUB_STEP_SUMMARY, 'utf8')).toContain('resumes the release');
     const calls = (await readFile(env.RECORD, 'utf8')).trim().split('\n').map(JSON.parse);
     expect(calls.filter(args => args.includes('POST'))).toEqual([
-      ['api', '--method', 'POST', 'repos/fixture/galaxy/git/refs', '-f', 'ref=refs/tags/v1.0.0-alpha.9', '-f', `sha=${sha}`],
+      ['api', '--method', 'POST', 'repos/fixture/galaxy/git/refs', '-f', 'ref=refs/tags/v1.1.0', '-f', `sha=${sha}`],
     ]);
     // A metadata/API failure must never pretend the merge was unversioned.
     await writeFile(path.join(root, 'gh'), '#!/bin/sh\nexit 1\n');
