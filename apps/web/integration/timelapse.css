@@ -86,3 +86,7 @@ body[data-recorded="true"]:not([data-replay="true"]) .focus{position:fixed;z-ind
 body[data-replay="true"] .focus{position:fixed;z-index:37;bottom:calc(var(--ruler-h, 200px) + 12px + var(--sb))}
 .replayNews{margin:6px 0 0;min-height:1.4em;font-weight:700;color:var(--brasa-l,#ffb27a);opacity:0;transition:opacity .4s}
 .replayNews.show{opacity:1}
+#zoomBack{display:none}
+body[data-zoomed="true"] #zoomBack{display:inline-flex}
+body[data-zoomed="true"] #backToSandbox.sky-back,body[data-zoomed="true"] #backToFair{display:none}
+body[data-recorded="true"][data-zoomed="true"] #btnRecenter,body[data-replay="true"][data-zoomed="true"] #btnRecenter{display:none}

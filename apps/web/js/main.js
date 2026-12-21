@@ -205,6 +205,8 @@ async function boot(){
       const r = el.getBoundingClientRect();
       // a tall element is a card or dialog over the galaxy, unless it is a sheet anchored to the bottom edge
       if(r.width < 1 || r.height < 1 || (r.height > h*0.32 && r.bottom < h - 1)) continue;
+      // a body's card or the About panel sits over the galaxy; framing around it zoomed the whole galaxy far out
+      if(el.closest('#focusCard, #credits')) continue;
       if(el.checkVisibility && !el.checkVisibility({opacityProperty:true, visibilityProperty:true})) continue;
       const mid = (r.top + r.bottom)/2;
       // above: only the header's controls (an opened card there must not move the galaxy); below: controls and panels
@@ -294,6 +296,8 @@ function setupHome(){
   $('#btnAurora').addEventListener('click', () => triggerAurora('button'));
   const toss = $('#btnToss');
   toss.addEventListener('click', () => { audio.tap(3); windup(toss, () => enterToss()); });
+  // zoomed in: the recorded skies swap their exit for a way back to the whole galaxy (timelapse.css)
+  new MutationObserver(() => { document.body.dataset.zoomed = String(!$('#btnRecenter').hidden); }).observe($('#btnRecenter'), {attributes:true, attributeFilter:['hidden']});
   $('#btnRecenter').addEventListener('click', () => { audio.tap(1); closeFocus(); world.recenter(); $('#btnRecenter').hidden = true; audio.whoosh(.6); });
   $('#focusClose').addEventListener('click', () => { audio.back(); closeFocus(); });
   setTimeout(() => $('#homeHint').classList.add('done'), 9000);

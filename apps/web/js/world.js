@@ -33,6 +33,7 @@ const TYPE_SCALE = {blackhole:0.95, star:0.75, binary:0.7, pulsar:0.7, giant:0.4
 // that grew them as the camera moved away drew planets inside their stars from afar (operator, 2026-12-21).
 const TYPE_FLOOR = {blackhole:2.2, star:2, binary:2, pulsar:1.8, giant:1.4, planet:1.2, moon:1, asteroid:1, comet:1.2, nebula:6};
 const FIRE_FLOOR = 2.4;
+const HOME_FILL = 0.8;       // fraction of the conservative disc-fit distance the resting view keeps
 const FIRE_CORE = 0.56;       // the fire's core (radius 1.25 at scale 1) drawn at the simulation's proportion
 const LIVE_K = LAYER.systemRadius/LAYER.liveRadius;
 const SEC = 1/120;            // one simulation tick in seconds (both kernels)
@@ -639,7 +640,9 @@ export function createWorld(canvas, opts = {}){
     const R = W.galR;
     // The whole galaxy fits the free band, its near and far rims at equal margins from the band's edges.
     const bandH = Math.max(0.35, W.band.bottom - W.band.top);
-    const dist = fitDisc(R, elHome, bandH);
+    // the disc fit is conservative (every rim point at its widest, plus margins); the bodies sit inside it, so the resting
+    // view comes closer and the galaxy fills its band (operator, 2026-12-21: the whole galaxy was drawn too far away)
+    const dist = fitDisc(R, elHome, bandH)*HOME_FILL;
     const home = {target:new THREE.Vector3(0, 0, 0), az:0.42, el:elHome, dist, shift:{x:0, y:bandShift() + rimShift(R, elHome, dist)}};
     W.homeDist = home.dist; rig.lim.dMax = Math.max(rig.lim.dMax, home.dist*1.6);
     return {
@@ -1766,7 +1769,7 @@ export function createWorld(canvas, opts = {}){
     if(mode !== 'launch'){ aimCancel(); }
     rig.idle = 0;
   }
-  function recenter(){ homeAuto=true;followSys = null; flyTo(views().home, 1.4); }
+  function recenter(){ homeAuto=true;followSys = null; bandAge = 1; readBand(0); flyTo(views().home, 1.4); }
   pad.scale.setScalar(0.7);
   // volver a la galaxia después de lanzar: sin vuelo de cámara, solo seguir al astro
   function homeFocus(e){
@@ -1795,7 +1798,8 @@ export function createWorld(canvas, opts = {}){
     const firePlace = plan.fireId !== null && drawn.get(plan.fireId);
     if(firePlace) SUN.set(firePlace[0], firePlace[1], firePlace[2]); else SUN.set(0, 0, 0);
     fire.position.copy(SUN); W.embers.position.copy(SUN); W.aurora.position.copy(SUN);
-    W.dust.material.uniforms.uPattern.value = patternAngle(galT);
+    // wrapped to one turn: the shader's single precision cannot hold millions of seconds of angle, and the dust jumped
+    W.dust.material.uniforms.uPattern.value = patternAngle(galT) % (2*Math.PI);
     sampleTrails(dt);
     // aurora
     let aurAmp = 0;

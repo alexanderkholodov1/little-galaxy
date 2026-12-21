@@ -20,11 +20,11 @@ export class Playback {
   at(){return Math.min(this.duration,this.position+(this.playing?(this.now()-this.anchor)*.12*this.speed:0));}
   play(){if(this.position>=this.duration)this.position=0;this.anchor=this.now();this.playing=true;}
   pause(){this.position=this.tick();this.anchor=this.now();this.playing=false;}
-  setSpeed(speed){if(!(speed>0&&speed<=120))throw new Error('Invalid playback speed');this.position=this.tick();this.anchor=this.now();this.speed=speed;}
+  setSpeed(speed){if(!(speed>0&&speed<=240))throw new Error('Invalid playback speed');this.position=this.tick();this.anchor=this.now();this.speed=speed;}
   seek(tick){if(!Number.isFinite(tick))return;this.position=Math.min(this.duration,Math.max(0,Math.floor(tick)));this.anchor=this.now();if(this.position===this.duration)this.playing=false;}
 }
 const time=tick=>{const seconds=Math.floor(tick/120);return `${Math.floor(seconds/3600)}:${String(Math.floor(seconds/60)%60).padStart(2,'0')}:${String(seconds%60).padStart(2,'0')}`;};
-const SPEEDS=[0.25,1,4,16,60];
+const SPEEDS=[0.25,1,4,16,60,240];
 export function setupTimelapse({loaded,request,now}){
   const g=loaded.galaxy,duration=Math.max(0,loaded.head.effectiveTick,Math.ceil(((g.frozenAt??now())-g.epoch)*.12));
   const playback=new Playback(duration);playback.seek(duration);playback.speed=60;
