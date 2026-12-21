@@ -304,7 +304,7 @@ function windup(btn, then){
   setTimeout(() => { btn.classList.remove('windup'); then(); }, 170);
 }
 function updateCount(){
-  const n = world.entries.filter(e => !e.toy).length;
+  const n = world.entries.filter(e => !e.toy && !e.nursery).length;   // what people launched; new stars light on their own
   updateSystems();
   $('#countN').textContent = n;
   const l = $('#countLabel'),prefix=S.frozen||world.replay?'home.recorded':'home.count'; l.dataset.i18n = prefix+(n===1?'.one':'.other'); l.textContent = t(l.dataset.i18n);

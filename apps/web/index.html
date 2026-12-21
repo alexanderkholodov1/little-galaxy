@@ -5,6 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title data-i18n="home.title">Little Galaxy</title>
 <meta name="theme-color" content="#0d1018">
+<meta name="description" content="Little Galaxy is a galaxy we all build together. Design a body, launch it and see what orbit it finds.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Little Galaxy">
+<meta property="og:title" content="Little Galaxy">
+<meta property="og:description" content="Little Galaxy is a galaxy we all build together. Design a body, launch it and see what orbit it finds.">
+<meta property="og:url" content="https://alexanderkholodov.web.app/little-galaxy/">
+<meta property="og:image" content="https://alexanderkholodov.web.app/little-galaxy/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A spiral galaxy of stars, planets and black holes launched by visitors">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%230d1018'/%3E%3Cellipse cx='16' cy='16' rx='12' ry='5' transform='rotate(-24 16 16)' fill='none' stroke='%2356ccf2' stroke-width='2.4'/%3E%3Ccircle cx='16' cy='16' r='5.5' fill='%23ff8a5b'/%3E%3Ccircle cx='27' cy='11.5' r='2.6' fill='%237fe0c4'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="integration/fonts.css">
 <link rel="stylesheet" href="css/style.css">
@@ -133,14 +144,19 @@
         <span class="focus-orbit num" id="focusOrbit"></span>
       </div>
       <div class="credits glass" id="credits" role="dialog" aria-modal="false" aria-labelledby="creditsT" hidden>
-        <button class="x-btn" id="creditsClose" aria-label="Cerrar la ficha del autor" data-i18n-aria="author.close"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
-        <b id="creditsT" data-i18n="author.title">Autor</b>
-        <span class="credits-who" data-i18n="author.who">Alexander Kholodov · USFQ</span>
-        <span class="credits-tech" data-i18n="author.tech">3D con three.js · sonido y gravedad generados en tu navegador · tipografías Unbounded y Figtree</span>
+        <button class="x-btn" id="creditsClose" aria-label="Cerrar" data-i18n-aria="author.close"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+        <b id="creditsT" data-i18n="author.title">Acerca de Little Galaxy</b>
+        <p data-i18n="about.what">Little Galaxy es una galaxia que construimos entre todos. Diseña un astro, lánzalo y mira qué órbita encuentra.</p>
+        <p data-i18n="about.fair">Nació para Be A Dragon 2026, una feria de la Universidad San Francisco de Quito (USFQ), en Ecuador. Sus visitantes crearon la primera galaxia en vivo el 25 de octubre de 2026.</p>
+        <p class="credits-who" data-i18n="about.who">Soy Alexander Kholodov, creador de Little Galaxy.</p>
+        <p data-i18n="about.why">La fecha de la feria me dio el empuje para terminar una idea de juego que tenía: algo entretenido en el que cada persona deja un astro propio. También fue la ocasión de estrenar mi sitio de portafolio.</p>
         <nav class="credits-links" aria-label="Alexander Kholodov">
+          <a class="pill" href="https://alexanderkholodov.web.app/" target="_blank" rel="noopener" data-i18n="about.portfolio">Portafolio</a>
           <a class="pill" href="https://www.linkedin.com/in/alexanderkholodov1/" target="_blank" rel="noopener">LinkedIn</a>
           <a class="pill" href="https://www.instagram.com/alexanderkholodov1/" target="_blank" rel="noopener">Instagram</a>
+          <a class="pill" href="https://github.com/alexanderkholodov1" target="_blank" rel="noopener">GitHub</a>
         </nav>
+        <span class="credits-tech" data-i18n="author.tech">3D con three.js · sonido y gravedad generados en tu navegador · tipografías Unbounded y Figtree</span>
       </div>
       <p class="gesture-hint" id="homeHint"><svg aria-hidden="true"><use href="#i-rotate"/></svg><span data-i18n="home.hint">Arrastra para girar · pellizca para acercar · toca un astro</span></p>
 
@@ -157,7 +173,7 @@
         </button>
       </div>
 
-      <button class="credits-link" id="btnCredits" aria-haspopup="dialog" data-i18n="author.btn">Autor</button>
+      <button class="credits-link" id="btnCredits" aria-haspopup="dialog" data-i18n="author.btn">Acerca de</button>
     </div>
   </section>
 

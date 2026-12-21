@@ -228,12 +228,15 @@ body.splashing .brand{opacity:0;transform:translateY(8px) scale(.96)}
 html[data-ui-theme=light] .credits-link{background:#fff1de;color:#182030;border-color:#18203066}
 .credits-link:hover{color:var(--brasa)}
 
-.credits{position:absolute;left:12px;bottom:calc(150px + var(--sb));width:min(310px,calc(100vw - 24px));
+.credits{position:absolute;left:12px;bottom:calc(150px + var(--sb));width:min(360px,calc(100vw - 24px));
   padding:18px 54px 18px 18px;border-radius:var(--r-sheet);display:flex;flex-direction:column;gap:4px;
   pointer-events:auto;transform-origin:12% 100%;
   animation:sheetin .5s var(--spring)}
 .credits > b{font-family:var(--f-display);font-weight:600;font-size:1rem}
+.credits{max-height:calc(100dvh - 210px - var(--sb));overflow-y:auto;overscroll-behavior:contain}
+.credits > p{margin:8px 0 0;font-size:.86rem;line-height:1.5;text-wrap:pretty}
 .credits-who{font-weight:760;font-size:.95rem}
+.credits-tech{display:block;margin-top:12px}
 .credits-tech{font-size:.78rem;color:var(--lav-t);margin-top:4px;line-height:1.4}
 .credits-links{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .credits-links a{min-height:44px;display:inline-flex;align-items:center;padding:0 14px;text-decoration:none;color:inherit;
