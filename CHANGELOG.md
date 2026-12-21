@@ -1,40 +1,46 @@
 # Changelog
 
-## 1.0.0-alpha.10.0-rc4 — a shared galaxy of many solar systems, every body on its own orbit, 2026-11-09
+## 1.1.0 — the public release: a galaxy of many solar systems, a readable fair and its timelapse, 2026-12-21
 
-- The shared galaxy's simulation (a new live kernel, `proto4`). Light bodies settled on
-  orbits only 0.01 apart, clamped at 14 units, and every traveller a black hole did
-  not capture joined the fire: the Open Galaxy's eleven bodies sat around the fire,
-  four of them on one orbit. Now each system offers orbits 1.5 units apart from just
-  outside its star's guard (a star keeps them inside its share of the space between
-  sites); a captured body stays with its captor while it has room, and any other body
-  settles in the nearest system with a free orbit. When a home's star has four light
-  bodies, the next planet opens a new home whose nursery star starts a new solar
-  system, so the galaxy grows into many systems (20 planets: 5 systems; 40: 10).
-- What changes for recorded history. A galaxy keeps the kernel it was created on. The
-  Open Galaxy recorded on the previous live kernel keeps its identity and its accepted
-  launches; this kernel re-simulates it from its log (its eleven bodies: seven around
-  the fire and four around the black hole, each on its own orbit), and no state stored
-  under the old identity is used, published or certified for it. The release opens a
-  fresh Open Galaxy on the new kernel, as release provisioning does for any kernel
-  change; the previous one stays in the database unchanged. The fair is untouched.
-- Sizes in proportion to the simulation: the fire's core and glow, stars, black holes,
-  giants, planets, moons and asteroids are drawn at about their simulated radii, so
-  every orbit lies well outside its star and a planet is a fraction of its star.
+- The shared galaxy's simulation (a new live kernel, `proto4`). Each star keeps a family
+  of light bodies (four for the fire, two to four for other stars) on orbits 1.5 units
+  apart; a moon launched at a planet orbits that planet. When no nearby system has a free
+  orbit, the simulation ignites a nursery star beside the body, on the next place of the
+  galaxy, and a new solar system begins there. Bodies and homes are recorded in id order,
+  so every replay of a log gives the same state.
+- The Open Galaxy keeps its id, its accepted launches and its 13 bodies. The release
+  migrates it in place to the new kernel (`ensureOpenSandbox`): it sets the kernel and
+  removes the states stored under the old one (live snapshot, checkpoint, certification),
+  which the new kernel re-derives from the log. The fair is untouched: its record,
+  kernel and nicknames stay as they were.
+- The Open Galaxy opens at once: the build ships its state computed by the current kernel
+  from the public log, which the client shows while the worker verifies it by a full
+  replay.
+- The fair is drawn readable. Bodies keep their true size at every zoom instead of
+  growing until they seemed inside their stars; each system's members are drawn on their
+  own circular orbits, turning at the rate the timelapse plays; a body is drawn in a new
+  system only after it has stayed there five simulated minutes, and travels there along a
+  smooth arc.
+- The timelapse plays at up to 240x. Each new body is announced with a ring, sparks and a
+  caption. At high speed, when the replay falls behind, it steps through the fair's
+  recorded moments (one each simulated minute) instead of re-simulating, so it keeps its
+  speed late in the fair; if a moment cannot be fetched it goes on simulating from the
+  nearest moment it holds.
+- Zoomed onto a body or a system of a recorded sky, a round back button returns to the
+  whole galaxy instead of the exit. Seeing the whole galaxy frames it closer and ignores
+  open cards. The galaxy dust no longer jumps up close (its angle is wrapped to one turn
+  before it reaches the GPU).
+- An About panel in Spanish and English: the game, the fair it was born for, its author
+  and links to his portfolio, LinkedIn, Instagram and GitHub. Page description and link
+  previews (Open Graph and Twitter cards with an image). The counter reads "bodies in this
+  galaxy".
+- Small phones: the timelapse controls take less of the screen and the six speeds share
+  one row. The About panel has a near-solid ground, legible where the browser draws no
+  blur.
+- Release versions continue from v1.1.0: a stable release merged again takes the next
+  patch. The old v1.0.0 and v1.0.1 tags stay outside the line.
 - CI and the release run on Ubuntu 24.04 (Playwright's Chromium does not support the
   newer `ubuntu-latest` image).
-
-- Small bodies are drawn in the system the simulation holds them in: the one settling
-  them, else the one that captured them, else, for their first two minutes, the one
-  they were launched from. They were drawn in their admission home, a capacity budget:
-  every star launched inside the fire's home shares home 0, so every body launched
-  around those stars was drawn at the fire, from its first frame. The fair showed ten
-  bodies at the fire, two at one star and seven stellar systems empty; it now shows
-  them where the record holds them (fire 3, and 2, 3, 1, 1 and 2 in five other
-  systems). An old body the simulation never captured still uses its admission home.
-- A body whose system changes glides there from where it was shown instead of
-  jumping; a timelapse seek moves it at once.
-- The fair's record, kernel and names are unchanged; only where bodies are drawn changes.
 
 ## 1.0.0-alpha.10.0-rc3 — every body inside the free band, a release that cannot check out a branch, 2026-10-30
 

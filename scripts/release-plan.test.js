@@ -91,7 +91,9 @@ it('rejects PR-side releases, non-increasing main tags and shallow history', asy
     run('tag', 'v1.0.0-alpha.10');
     expect(verifyTaggedCommit('v1.0.0-alpha.10', cwd)).toBe(run('rev-parse', 'HEAD'));
     run('tag', 'v1.0.1');
-    expect(() => verifyTaggedCommit('v1.0.1', cwd)).toThrow('numeric milestone line');
+    expect(() => verifyTaggedCommit('v1.0.1', cwd)).toThrow('release line');
+    await commit('public'); run('update-ref', 'refs/remotes/origin/main', 'HEAD'); run('tag', 'v1.1.0');
+    expect(verifyTaggedCommit('v1.1.0', cwd)).toBe(run('rev-parse', 'HEAD'));
     await writeFile(path.join(cwd, '.git/shallow'), run('rev-parse', 'HEAD') + '\n');
     expect(() => requireFullHistory(cwd)).toThrow('full git history');
   } finally { await rm(cwd, { recursive: true, force: true }); }

@@ -689,6 +689,17 @@ An incomplete or mismatched existing release fails loudly for review.
 The portfolio receiver and its production policy remain separately owned. This
 builder performed no GitHub dispatch, rule/index deployment or Hosting mutation.
 
+## 12b. The Open Galaxy across a kernel change
+
+After the Hosting deploy is verified live, the release's `open-sandbox` step runs
+`ensureOpenSandbox` with the admin credentials. When the Open Galaxy is recorded under a kernel
+listed in `SUPERSEDED_KERNELS`, it is migrated in place: the same id, generation and accepted
+log; `kernel` is set to `PROTOTYPE_KERNEL`; and `liveSnapshots/latest`, `checkpoints/latest` and
+`control/certified` are deleted, since they hold states of the old kernel. Clients re-derive the
+state from the log; until then they show the bundled opening (`recorded/opening/<id>.json`), which
+`pnpm prepare:records` computes with the new kernel from the public log and which accepts the
+galaxy under either kernel. Frozen galaxies (the fair) keep their own kernel and are never touched.
+
 ## 13. Alpha.2 B1 galaxies and admission
 
 The existing operator-approved `release-sky` workflow entry now runs `releaseGalaxies`.

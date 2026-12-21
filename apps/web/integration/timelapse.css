@@ -90,3 +90,12 @@ body[data-replay="true"] .focus{position:fixed;z-index:37;bottom:calc(var(--rule
 body[data-zoomed="true"] #zoomBack{display:inline-flex}
 body[data-zoomed="true"] #backToSandbox.sky-back,body[data-zoomed="true"] #backToFair{display:none}
 body[data-recorded="true"][data-zoomed="true"] #btnRecenter,body[data-replay="true"][data-zoomed="true"] #btnRecenter{display:none}
+/* Small phones: the controls take less of the sky, and the six speeds share one row; chips stay 44px tall to tap. */
+@media (max-width:400px), (max-height:700px){
+  #timeRuler{padding:12px 14px calc(10px + var(--sb))}
+  #timeRuler h1{font-size:1.05rem;margin-bottom:4px}
+  #timeRuler p{margin-bottom:10px;font-size:.88rem}
+  .timeControls,#replaySpeed{gap:6px}
+  #replaySpeed{flex-wrap:nowrap}
+  #replaySpeed .chip{min-width:0;padding:0 8px;font-size:.84rem}
+}

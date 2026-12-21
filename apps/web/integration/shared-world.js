@@ -16,7 +16,17 @@ export function startSharedWorld({world,store,S,loaded,normDesign,toast,updateCo
   const worker=new Worker(new URL('./replay-worker.js',import.meta.url),{type:'module'});
   const replayMode=location.pathname.replace(/\/$/,'').endsWith('/timelapse');
   let playback=null,lastLiveTick=0,seekKey=0,seekPending=false,momentTick=-1,momentMode=false,momentSpeed=0,shownTick=0;
-  const MOMENT_SPEED=60;
+  const MOMENT_SPEED=60;let momentsFailed=false;
+  // a recorded moment, or a failure within 4 s (offline, a fetch that never answers)
+  const moment=entry=>Promise.race([store.recordedMoment(entry),new Promise((_,reject)=>setTimeout(()=>reject(new Error('Recorded moment timed out')),4000))])
+    .then(value=>{momentsFailed=false;if(value)loadedMoments.set(entry.tick,value);return value;});
+  // moments this visit already holds (the record's last one always): where a seek starts when the network fails
+  const loadedMoments=new Map();
+  if(loaded.timeline?.final)loadedMoments.set(loaded.timeline.index.at(-1).tick,loaded.timeline.final);
+  function nearestLoaded(tick){
+    let best=null;for(const [at,checkpoint] of loadedMoments)if(at<=tick&&(!best||at>best.tick))best={tick:at,checkpoint};
+    return best;
+  }
   const pending=new Map();let ready=false,lastTarget=-1,visible=!document.hidden;
   const snapshotHolder=crypto.randomUUID();let loadKey=0,verified=!loaded.provisional,snapshotBusy=false,verificationTimer,verificationStarted=false;
   let snapshotSequence=-1,snapshotTick=-1,needsSnapshot=true,unsettledTick=0;
@@ -76,16 +86,22 @@ export function startSharedWorld({world,store,S,loaded,normDesign,toast,updateCo
   languageObserver.observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
   async function requestTick(tick,{seek=false}={}){
     if(!replayMode){worker.postMessage({tick});return;}
-    if(seek){momentMode=false;shownTick=tick;
+    if(seek){momentMode=false;const from=shownTick;shownTick=tick;
       const key=++seekKey,boundary=loadKey;seekPending=true;
       try{
         const entry=loaded.timeline?timelineEntry(loaded.timeline,tick):null;momentTick=entry?.tick??-1;
-        const checkpoint=entry?await store.recordedMoment(entry):null;
+        const checkpoint=entry?await moment(entry):null;
         if(key!==seekKey||boundary!==loadKey)return;
         lastTarget=tick;
         worker.postMessage({seek:{checkpoint,tick},seekKey:key,loadKey});
       }catch{
-        if(key===seekKey&&boundary===loadKey)worker.postMessage({seek:{checkpoint:null,tick},seekKey:key,loadKey});
+        // no moment (offline, or a file that failed): forward, the worker goes on from where it is; backward it must
+        // re-simulate from the start
+        if(key===seekKey&&boundary===loadKey){
+          const near=nearestLoaded(tick);
+          if(tick>=from&&(!near||near.tick<=from)){seekPending=false;worker.postMessage({tick,seekKey:key,loadKey});}
+          else worker.postMessage({seek:{checkpoint:near?.checkpoint??null,tick},seekKey:key,loadKey});
+        }
       }finally{if(key===seekKey&&boundary===loadKey)seekPending=false;}
     }else if(!seekPending){
       // Fast playback of a recorded sky steps from one recorded moment (one every simulated minute) to the next instead
@@ -95,19 +111,24 @@ export function startSharedWorld({world,store,S,loaded,normDesign,toast,updateCo
       // twice the app, and Hosting's free transfer is 360 MB a day. Once behind at a speed, it stays on moments at it.
       const speed=playback?.playing?playback.speed:0;
       if(speed!==momentSpeed){momentSpeed=speed;momentMode=false;}
-      if(!momentMode&&loaded.timeline&&speed>=MOMENT_SPEED&&(speed>=4*MOMENT_SPEED||tick-shownTick>speed*120*0.5))momentMode=true;
+      if(!momentMode&&!momentsFailed&&loaded.timeline&&speed>=MOMENT_SPEED&&(speed>=4*MOMENT_SPEED||tick-shownTick>speed*120*0.5))momentMode=true;
       const fast=momentMode;
       world.momentPlayback=fast;
       if(!fast){worker.postMessage({tick,seekKey,loadKey});return;}
       const index=loaded.timeline.index,entry=timelineEntry(loaded.timeline,tick);
       // between moments the worker refines from the last one toward the clock; it restarts at each moment, so it never falls far behind
-      if(!entry||entry.tick<=momentTick){worker.postMessage({tick,seekKey,loadKey});return;}
+      // a moment only ahead of what is shown: an older one would step the sky back up to a simulated minute
+      if(!entry||entry.tick<=momentTick||entry.tick<=shownTick){worker.postMessage({tick,seekKey,loadKey});return;}
       momentTick=entry.tick;
-      const next=index[index.indexOf(entry)+1];if(next)void store.recordedMoment(next).catch(()=>null);
+      const next=index[index.indexOf(entry)+1];if(next)void moment(next).catch(()=>null);
       const key=++seekKey,boundary=loadKey;
-      try{const checkpoint=await store.recordedMoment(entry);
+      try{const checkpoint=await moment(entry);
         if(key===seekKey&&boundary===loadKey)worker.postMessage({seek:{checkpoint,tick:entry.tick},seekKey:key,loadKey});}
-      catch{if(key===seekKey&&boundary===loadKey){world.momentPlayback=false;worker.postMessage({seek:{checkpoint:null,tick},seekKey:key,loadKey});}}
+      catch{
+        // moments unreachable: keep simulating from the current state, slower but never stopped
+        momentsFailed=true;momentMode=false;world.momentPlayback=false;
+        if(key===seekKey&&boundary===loadKey)worker.postMessage({tick,seekKey:key,loadKey});
+      }
     }
   }
   if(replayMode){

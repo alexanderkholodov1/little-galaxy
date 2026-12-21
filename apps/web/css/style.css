@@ -234,6 +234,9 @@ html[data-ui-theme=light] .credits-link{background:#fff1de;color:#182030;border-
   animation:sheetin .5s var(--spring)}
 .credits > b{font-family:var(--f-display);font-weight:600;font-size:1rem}
 .credits{max-height:calc(100dvh - 210px - var(--sb));overflow-y:auto;overscroll-behavior:contain}
+/* text to read: a near-solid ground, legible where the blur is not drawn (WebKit without backdrop-filter) */
+.credits.glass{background:linear-gradient(165deg,rgba(38,40,52,.94),rgba(13,16,24,.96))}
+html[data-ui-theme=light] .credits.glass{background:#fff1de;color:#182030;border-color:#18203033}
 .credits > p{margin:8px 0 0;font-size:.86rem;line-height:1.5;text-wrap:pretty}
 .credits-who{font-weight:760;font-size:.95rem}
 .credits-tech{display:block;margin-top:12px}
