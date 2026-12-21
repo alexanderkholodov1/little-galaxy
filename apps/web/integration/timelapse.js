@@ -33,6 +33,8 @@ export function setupTimelapse({loaded,request,now}){
   const footer=document.createElement('footer');footer.id='timeRuler';footer.className='glass';
   const name=document.createElement('h1');footer.append(name);
   const record=document.createElement('p');footer.append(record);
+  // who just launched what, as the playback reaches it
+  const news=document.createElement('p');news.className='replayNews';news.setAttribute('aria-live','polite');footer.append(news);
   const controls=document.createElement('div');controls.className='timeControls';
   const play=document.createElement('button');play.id='replayPlay';play.type='button';play.className='pill glass';
   const speeds=document.createElement('div');speeds.id='replaySpeed';speeds.setAttribute('role','radiogroup');
@@ -103,5 +105,7 @@ export function setupTimelapse({loaded,request,now}){
   // Play owns its clock feed, including when the live-world visibility scheduler is suspended.
   const timer=setInterval(()=>{if(playback.playing&&!pending)request(playback.tick());render();},100);
   playback.dispose=()=>{clearInterval(timer);language.disconnect();footer.remove();};
+  let newsTimer=0;
+  playback.announce=text=>{news.textContent=text;news.classList.remove('show');void news.offsetWidth;news.classList.add('show');clearTimeout(newsTimer);newsTimer=setTimeout(()=>news.classList.remove('show'),4500);};
   return playback;
 }

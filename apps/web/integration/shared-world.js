@@ -136,6 +136,14 @@ export function startSharedWorld({world,store,S,loaded,normDesign,toast,updateCo
     }catch(error){world.failSharedLaunch();toast(launchVoice(error),undefined,LAUNCH_NOTICE_MS);}
   };
   const onActions=({detail})=>{worker.postMessage({actions:detail,tick:target()});};
+  // In the timelapse a body that joins is told in words too: who launched what.
+  world.on?.('arrive',e=>{
+    if(!playback?.announce)return;
+    if(e.nursery){playback.announce(say('replay.nursery'));return;}
+    const type=e.design.type,noun=say(`type.${type}.noun`),who=e.maker&&!e.maker.anon&&e.maker.name?e.maker.name:say('replay.someone');
+    const what=document.documentElement?.lang==='es'?say(`replay.a.${say(`type.${type}.g`)}`,{noun}):`${/^[aeiou]/iu.test(noun)?'an':'a'} ${noun}`;
+    playback.announce(say('replay.launched',{who,what}));
+  });
   const onManifest=({detail})=>{saveDraft();S.galaxy=detail;readonly();visits.render();worker.postMessage({tick:target()});};
   const onError=({detail})=>toast(say('sky.hear',{message:detail.message}));
   const onNotice=({detail})=>toast(detail);

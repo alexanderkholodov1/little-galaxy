@@ -554,3 +554,11 @@ body:has(#loadErr:not([hidden])) .layer.is-on{visibility:hidden}
 .home-footer .focus,.home-footer .credits{position:relative;inset:auto;width:min(100%,480px);max-width:480px;pointer-events:auto}
 .home-footer:has(.credits:not([hidden])) .focus{display:none}
 body:has(#loadErr:not([hidden])) #timeRuler{visibility:hidden}
+
+/* a body that joins the galaxy: a ring on screen, readable at any zoom (world.js announce) */
+.ping-layer{position:fixed;inset:0;pointer-events:none;z-index:1;overflow:hidden}
+.ping-layer .ping{position:absolute;left:0;top:0;width:0;height:0}
+.ping-layer .ping::before,.ping-layer .ping::after{content:"";position:absolute;left:-28px;top:-28px;width:56px;height:56px;border-radius:50%;
+  border:2px solid var(--ping);box-shadow:0 0 14px var(--ping);opacity:0;animation:arrive-ring 1.3s var(--out, ease-out) 2}
+.ping-layer .ping::after{animation-delay:.35s}
+@keyframes arrive-ring{0%{transform:scale(.25);opacity:.95}100%{transform:scale(1.6);opacity:0}}

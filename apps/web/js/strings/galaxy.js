@@ -91,6 +91,11 @@ export default {
     'replay.moment': 'Momento de la galaxia',
     'replay.opening': 'Abriendo…',
     'replay.readonly': 'Cielo registrado · solo mirar',
+    'replay.launched': '{who} lanzó {what}',
+    'replay.someone': 'Alguien',
+    'replay.a.m': 'un {noun}',
+    'replay.a.f': 'una {noun}',
+    'replay.nursery': 'Se encendió una estrella nueva',
   },
   en: {
     "story.bad-2026.shortTitle": "Be A Dragon 2026 · USFQ fair",
@@ -182,6 +187,11 @@ export default {
     'replay.moment': 'Galaxy moment',
     'replay.opening': 'Opening…',
     'replay.readonly': 'Recorded sky · read only',
+    'replay.launched': '{who} launched {what}',
+    'replay.someone': 'Someone',
+    'replay.a.m': 'a {noun}',
+    'replay.a.f': 'a {noun}',
+    'replay.nursery': 'A new star lit up',
   },
 };
 

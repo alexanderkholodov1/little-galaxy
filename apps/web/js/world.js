@@ -903,24 +903,28 @@ export function createWorld(canvas, opts = {}){
     anchorAt(a, galT, _ga); return out.set(_ga[0], _ga[1], _ga[2]);
   }
   const scaleOf = id => scales.get(id) ?? LIVE_K;
-  // a body whose system changed glides from where it was shown to its place in the new system (about two seconds)
+  // a body whose system changed travels from where it was shown to its place in the new system: it eases out and in
+  // along a low arc over about two and a half seconds, so the move reads as a journey, never as a jump
+  const GLIDE_S = 2.4;
   function placeDrawn(e, q, dt){
     const r = e.body.root.position;
-    if(e.reanchored){ e.reanchored = false; e.glide = [r.x - q[0], r.y - q[1], r.z - q[2]]; }
-    const g = e.glide;
-    if(!g){ r.set(q[0], q[1], q[2]); return; }
-    const f = Math.exp(-dt*2.2); g[0] *= f; g[1] *= f; g[2] *= f;
-    r.set(q[0] + g[0], q[1] + g[1], q[2] + g[2]);
-    if(g[0]*g[0] + g[1]*g[1] + g[2]*g[2] < 1e-4) e.glide = null;
+    if(e.reanchored){ e.reanchored = false; const g = [r.x - q[0], r.y - q[1], r.z - q[2]]; e.glide = {g, t:0, lift:Math.min(4, Math.hypot(...g)*0.15)}; }
+    const m = e.glide;
+    if(!m){ r.set(q[0], q[1], q[2]); return; }
+    m.t += dt;
+    const u = Math.min(1, m.t/GLIDE_S), f = 1 - u*u*(3 - 2*u), lift = Math.sin(Math.PI*u)*m.lift;
+    r.set(q[0] + m.g[0]*f, q[1] + m.g[1]*f + lift, q[2] + m.g[2]*f);
+    if(u >= 1) e.glide = null;
   }
   // Small bodies are drawn in the system the simulation holds them in (physicalHosts; launchedFrom remembers the
   // system a young body left). A jump (a timelapse seek) moves them at once instead of gliding and starts afresh.
-  const launchedFrom = new Map();
+  const launchedFrom = new Map(), stickyHosts = new Map(), laneSlots = new Map();
   function replan(glide = true){
     const homes = W.sharedHomes || new Map();
     const meta = new Map(W.entries.filter(e => !e.toy).map(e => [e.id, {home:e.home}]));
-    if(!glide) launchedFrom.clear();
-    plan = planGalaxy(sim.bodies.filter(b => !b.toy), meta, homes, physicalHosts(sim, {previous:launchedFrom}), {lanes:!!opts.lanes});
+    if(!glide){ launchedFrom.clear(); stickyHosts.clear(); laneSlots.clear(); }
+    const hosts = physicalHosts(sim, {previous:launchedFrom, sticky:opts.lanes ? stickyHosts : null});
+    plan = planGalaxy(sim.bodies.filter(b => !b.toy), meta, homes, hosts, {lanes:!!opts.lanes, slots:laneSlots});
     scalesGoal = systemScales(plan, sim.bodies.filter(b => !b.toy), sim.t, SEC);
     for(const [id, k] of scalesGoal) if(!scales.has(id)) scales.set(id, k);
     for(const id of [...scales.keys()]) if(!scalesGoal.has(id)) scales.delete(id);
@@ -937,12 +941,8 @@ export function createWorld(canvas, opts = {}){
     if(launchFrame.anchor !== null && !plan.byId.has(launchFrame.anchor)) launchFrame.anchor = plan.fireId;
   }
   // the galaxy's own clock: frozen skies follow absolute time; live and replayed skies follow the drawn tick
-  // In a timelapse the galaxy keeps turning at its own pace, whatever the playback speed: at 60× the inner systems
-  // would otherwise turn every 2.7 s and a recorded sky's drawn orbits every 0.4 s, a flicker instead of a galaxy.
-  // Launches, captures and membership still follow the playback.
   function galacticTime(){
     if(W.galacticClock) return W.galacticClock();
-    if(W.replay) return W.t;
     if(W.shared && skyState.r !== null) return skyState.r*SEC;
     return sim.t;
   }
@@ -1071,8 +1071,7 @@ export function createWorld(canvas, opts = {}){
     if(e.toy || id === undefined || id === null) return;
     const age = e.born ? Math.max(0, (Date.now() - e.born)/1000) : Infinity;
     const n = Math.min(TRAIL_K, Math.floor(age/TRAIL_EVERY) + 1);
-    const drawnClock = id === e.id || plan.lanes?.has(e.id);
-    const pace = W.replay && !drawnClock ? Math.max(1, replay().speed) : 1, step = TRAIL_EVERY*pace;
+    const pace = W.replay ? Math.max(1, replay().speed) : 1, step = TRAIL_EVERY*pace;
     if(n < 2) return;
     if(id === e.id){
       const a = plan.byId.get(id);
@@ -1104,6 +1103,28 @@ export function createWorld(canvas, opts = {}){
       trailTimer=trailQueue.size?setTimeout(buildTrail,0):0;
     },0);
   }
+  // A new body is marked where it appears: a ring on screen that reads at any zoom, a burst of sparks, a brighter glow and
+  // its name shown strongly for a few seconds (operator, 2026-12-21: creations must stand out in the timelapse).
+  const arrivals = [], pings = [], PING_S = 2.6;
+  const pingLayer = document.createElement('div'); pingLayer.className = 'ping-layer'; pingLayer.setAttribute('aria-hidden', 'true');
+  canvas.parentElement?.append(pingLayer);
+  const PING_COLOR = {star:'#fff1de', pulsar:'#bde7f7', blackhole:'#ffb48c', nebula:'#a99bff', moon:'#d9dde8', asteroid:'#d9c3a5', comet:'#7fe0c4'};
+  function announce(e){
+    if(e.mine && !W.replay) return;   // your own launch has its own landing
+    const color = PING_COLOR[e.design.type] ?? '#ff8a5b';
+    sparks(e.body.root.position, color, 30, 1.8);
+    e.body.pulseGlow?.(1); e.hotUntil = W.t + 5;
+    if(!RM){ const el = document.createElement('span'); el.className = 'ping'; el.style.setProperty('--ping', color); pingLayer.append(el); pings.push({e, el, t:0}); }
+    emit('arrive', e);
+  }
+  function updatePings(dt){
+    for(let i = pings.length - 1; i >= 0; i--){
+      const p = pings[i]; p.t += dt;
+      const pr = project(p.e.body.root.position);
+      if(p.t > PING_S || !W.entries.includes(p.e)){ p.el.remove(); pings.splice(i, 1); continue; }
+      p.el.style.transform = `translate(${pr.x}px, ${pr.y}px)`; p.el.hidden = pr.behind;
+    }
+  }
   function applySharedState(state, norm, owner){
     let materialsChanged=false;
     const ids = new Set(state.entries.map(e=>e.id));
@@ -1113,7 +1134,7 @@ export function createWorld(canvas, opts = {}){
     for(const m of state.entries){
       let e = W.entries.find(e=>!e.toy && e.id===m.id);
       const design = norm(m.design);
-      if(!e){ materialsChanged=true; e = makeEntry(sim.byId(m.id), {...m, design, mine:m.owner===owner}); }
+      if(!e){ materialsChanged=true; e = makeEntry(sim.byId(m.id), {...m, design, mine:m.owner===owner}); if(skyState.k >= 0) arrivals.push(e); }
       else {
         e.sb = sim.byId(m.id);
         if(JSON.stringify(e.design)!==JSON.stringify(design)){ materialsChanged=true;e.body.setDesign(design); e.design=design; }
@@ -1122,6 +1143,9 @@ export function createWorld(canvas, opts = {}){
     }
     const firstSky = skyState.k < 0;
     const jump=noteSkyState(state.sim.steps);
+    // a body that joins while the sky plays forward is announced; a seek or the first frame only shows what is there
+    if(!jump && !firstSky) for(const e of arrivals) if(!e.nursery || W.replay) announce(e);
+    arrivals.length = 0;
     replan(!jump);
     if(firstSky){ W.galR = galaxyRadius(plan); placeAll(); }
     if(jump) for(const e of W.entries) if(!e.toy)queueTrail(e);
@@ -1181,7 +1205,7 @@ export function createWorld(canvas, opts = {}){
         }
       }
       tr.acc += dt;
-      if(tr.acc >= (plan.lanes?.has(e.id) ? TRAIL_EVERY : every) || tr.n === 0){
+      if(tr.acc >= every || tr.n === 0){
         tr.acc = 0;
         const q = e.body.root.position;
         // a member's trail is kept in its system's frame: it draws the local orbit, not the galactic drift
@@ -1887,6 +1911,7 @@ export function createWorld(canvas, opts = {}){
     if(anyB){ burstGeo.attributes.position.needsUpdate = true; burstGeo.attributes.aLife.needsUpdate = true; burstGeo.attributes.aCol.needsUpdate = true; }
 
     writeTrails();
+    updatePings(dtRaw);
     readBand(dtRaw);
     updateRig(dt);
     // the readable size depends on the camera this frame is drawn from, so it is set again once the camera has moved
@@ -1953,7 +1978,7 @@ export function createWorld(canvas, opts = {}){
       it.onScreen = dist > near && !pr.behind && pr.x > -40 && pr.x < W.vw + 40 && pr.y > -40 && pr.y < W.vh + 40;
       it.mine = !!e.mine;
       it.focus = focused === e;
-      it.hover = false;
+      it.hover = W.t < (e.hotUntil ?? 0);
       it.kind = e.design.type;
       out.push(it);
     }

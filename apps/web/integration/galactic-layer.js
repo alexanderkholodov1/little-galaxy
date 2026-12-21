@@ -22,12 +22,13 @@ export const LAYER = Object.freeze({
   patternPeriod: 1200,    // seconds per turn of the dust arms (pattern speed, slower than every system)
   pitch: 0.3,             // arm pitch angle (radians, ~17°)
   mature: [60, 120],      // seconds of simulated age over which a member starts to size its system
+  hold: 300,              // seconds of simulated time a recorded sky's body stays in a new system before it is drawn there
   founding: [30, 90],     // seconds of simulated age over which a new stellar body moves out to its own orbit
   laneFirst: 2.6,         // a recorded sky's first drawn orbit, outside the brightest star's glow
-  laneGap: 1.7,           // between drawn orbits; a planet's moons fit inside it
+  laneGap: 1.5,           // between drawn orbits; a planet's moons fit inside it
   laneLast: 8.6,          // the outermost drawn orbit, inside systemRadius
-  lanePeriod: 24,         // seconds per turn of the first drawn orbit; outer ones turn slower (Kepler, T ∝ r^1.5)
-  moonOrbits: [0.5, 0.75],// a moon's drawn orbit around its planet
+  lanePeriod: 60,         // seconds per turn of the first drawn orbit; outer ones turn slower (Kepler, T ∝ r^1.5)
+  moonOrbits: [0.45, 0.7],// a moon's drawn orbit around its planet
   moonPeriod: 6,          // seconds per turn of a drawn moon
 });
 export const SPEED = TAU*LAYER.innerRadius/LAYER.innerPeriod;   // V, units per second
@@ -53,7 +54,7 @@ export const angularSpeed = r => SPEED/r;
  * intent's system); homes: Map primary id (string) → home; hosts: Map body id → primary ids of the simulated system the
  * body orbits (see physicalHosts). Toys are not part of the record and are ignored.
  */
-export function planGalaxy(bodies, entries = new Map(), homes = new Map(), hosts = new Map(), {lanes = false} = {}){
+export function planGalaxy(bodies, entries = new Map(), homes = new Map(), hosts = new Map(), {lanes = false, slots = new Map()} = {}){
   const stellar = bodies.filter(b => !b.toy && isStellar(b.kind)).sort((a, b) => a.id - b.id);
   const fire = stellar.find(b => b.kind === 'fogon') ?? null;
   const ordered = fire ? [fire, ...stellar.filter(b => b !== fire)] : stellar;
@@ -81,16 +82,17 @@ export function planGalaxy(bodies, entries = new Map(), homes = new Map(), hosts
     const home = entries.get(b.id)?.home;
     anchorOf.set(b.id, home !== undefined && home !== '0' && firstOfHome.has(String(home)) ? firstOfHome.get(String(home)) : fallback);
   }
-  return {anchors, byId, anchorOf, nebulae, fireId:fire ? fire.id : null, lanes:lanes ? drawnLanes(bodies, anchorOf, byId) : null};
+  return {anchors, byId, anchorOf, nebulae, fireId:fire ? fire.id : null, lanes:lanes ? drawnLanes(bodies, anchorOf, slots) : null};
 }
 /**
  * A recorded sky (one replayed by a frozen kernel) keeps its true membership but not its orbits: its small bodies drift
  * in wide chaotic loops that read as a crowd. Each member is drawn instead on a circular orbit of its own in that system,
- * in order of arrival (body id), so an orbit never changes while the membership holds; inner orbits turn faster. A moon
- * turns around the planet or giant of its system that arrived last before it (the first one, if it came earlier).
+ * keeping its orbit while it stays in that system (slots: Map body id → {anchor, slot}, updated in place), so others
+ * arriving or leaving never move it; a newcomer takes the innermost free orbit. Inner orbits turn faster. A moon turns
+ * around the planet or giant of its system that arrived last before it (the first one, if it came earlier).
  * Returns Map body id → {anchor, radius, phase, rate, planet}.
  */
-function drawnLanes(bodies, anchorOf, byId){
+function drawnLanes(bodies, anchorOf, slots){
   const lanes = new Map(), members = new Map(), kind = new Map(bodies.map(b => [b.id, b.kind]));
   for(const b of [...bodies].sort((x, y) => x.id - y.id)){
     const anchor = anchorOf.get(b.id);
@@ -109,10 +111,18 @@ function drawnLanes(bodies, anchorOf, byId){
       const radius = LAYER.moonOrbits[count % LAYER.moonOrbits.length] + Math.floor(count/LAYER.moonOrbits.length)*0.25;
       lanes.set(id, {anchor, radius, phase:unit(id, 7)*TAU, rate:TAU/LAYER.moonPeriod, planet});
     }
-    const gap = ringed.length > 1 ? Math.min(LAYER.laneGap, (LAYER.laneLast - LAYER.laneFirst)/(ringed.length - 1)) : LAYER.laneGap;
-    ringed.forEach((id, i) => { const radius = LAYER.laneFirst + gap*i; lanes.set(id, {anchor, radius, phase:unit(id, 7)*TAU, rate:rate(radius)}); });
-    void byId;
+    const used = new Set(), fresh = [];
+    for(const id of ringed){ const kept = slots.get(id); if(kept && kept.anchor === anchor && !used.has(kept.slot)) used.add(kept.slot); else fresh.push(id); }
+    for(const id of fresh){ let slot = 0; while(used.has(slot)) slot++; used.add(slot); slots.set(id, {anchor, slot}); }
+    const full = Math.floor((LAYER.laneLast - LAYER.laneFirst)/LAYER.laneGap + 1e-9) + 1;
+    for(const id of ringed){
+      const {slot} = slots.get(id);
+      // past the last orbit, more bodies share the gaps between orbits
+      const radius = slot < full ? LAYER.laneFirst + LAYER.laneGap*slot : LAYER.laneFirst + LAYER.laneGap*((slot - full) % (full - 1) + 0.5);
+      lanes.set(id, {anchor, radius, phase:unit(id, 7)*TAU, rate:rate(radius)});
+    }
   }
+  for(const id of [...slots.keys()]) if(!lanes.has(id) || lanes.get(id).planet !== undefined) slots.delete(id);
   return lanes;
 }
 /** A drawn orbit's offset from its system's anchor at T galactic seconds (a moon's includes its planet's). */
@@ -136,7 +146,7 @@ export function laneOffset(plan, id, T, out = [0, 0, 0]){
  * system here and planGalaxy uses its admission home. A pure function of the simulated state and `previous`.
  * sim: {bodies, systems:[{id, prim, p, mu}], steps}. Returns Map body id → that system's primary ids.
  */
-export function physicalHosts(sim, {young = LAYER.mature[1], dt = 1/120, previous = new Map()} = {}){
+export function physicalHosts(sim, {young = LAYER.mature[1], dt = 1/120, previous = new Map(), sticky = null, hold = LAYER.hold} = {}){
   const hosts = new Map(), systems = sim.systems ?? [], byId = new Map(systems.map(s => [s.id, s]));
   const pull = (s, p) => s.mu/Math.max(1e-6, (p[0] - s.p[0])**2 + (p[1] - s.p[1])**2 + (p[2] - s.p[2])**2);
   const launched = new Set();
@@ -147,6 +157,18 @@ export function physicalHosts(sim, {young = LAYER.mature[1], dt = 1/120, previou
       s = byId.get(previous.get(b.id));
       if(!s) for(const c of systems) if(!s || pull(c, b.p) > pull(s, b.p)) s = c;
       if(s){ previous.set(b.id, s.id); launched.add(b.id); }
+    }
+    // A recorded sky's body is drawn in a new system only once it has stayed there `hold` seconds (sticky: Map body id →
+    // {id, cand, since}): its frozen kernel passes bodies between systems often, and each pass was a jump across the galaxy.
+    if(s && sticky){
+      const now = (sim.steps ?? 0)*dt, rec = sticky.get(b.id);
+      if(!rec || !byId.has(rec.id)) sticky.set(b.id, {id:s.id, cand:null, since:now});
+      else if(rec.id === s.id) rec.cand = null;
+      else {
+        if(rec.cand !== s.id){ rec.cand = s.id; rec.since = now; }
+        if(now - rec.since >= hold){ rec.id = s.id; rec.cand = null; }
+        else s = byId.get(rec.id);
+      }
     }
     if(s) hosts.set(b.id, s.prim);
   }

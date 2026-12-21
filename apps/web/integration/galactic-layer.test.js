@@ -79,3 +79,17 @@ it('draws a recorded sky\'s members on orbits of their own, in order of arrival,
  for(const T of [0,7,123]){const m=laneOffset(plan,4,T),p=laneOffset(plan,2,T);expect(Math.hypot(m[0]-p[0],m[2]-p[2])).toBeCloseTo(LAYER.moonOrbits[0]);}
  expect(planGalaxy(bodies,new Map(),new Map(),hosts).lanes).toBeNull();
 });
+it('keeps a recorded body\'s drawn orbit when others leave its system, and draws a move only after it holds',async()=>{
+ const {planGalaxy,physicalHosts,LAYER}=await import('./galactic-layer.js');
+ const b=(id,kind,x)=>({id,kind,p:[x,0,0],v:[0,0,0],m:1,bornStep:0});
+ const slots=new Map(),hosts=ids=>new Map(ids.map(id=>[id,[0]]));
+ const all=[b(0,'fogon',0),b(2,'planet',5),b(3,'planet',6),b(4,'asteroid',7)];
+ const before=planGalaxy(all,new Map(),new Map(),hosts([2,3,4]),{lanes:true,slots}).lanes.get(4).radius;
+ const after=planGalaxy(all.filter(x=>x.id!==2),new Map(),new Map(),hosts([3,4]),{lanes:true,slots}).lanes.get(4).radius;
+ expect(after).toBe(before);
+ const sys=(id,x)=>({id,prim:[Number(id)],p:[x,0,0],mu:15});
+ const sim={steps:0,systems:[sys('0',0),sys('5',100)],bodies:[{id:7,kind:'planet',p:[1,0,0],host:'0',bornStep:-1e9}]},sticky=new Map();
+ expect(physicalHosts(sim,{sticky}).get(7)).toEqual([0]);
+ sim.bodies[0].host='5';sim.steps=120*10;expect(physicalHosts(sim,{sticky}).get(7)).toEqual([0]);
+ sim.steps=120*(10+LAYER.hold);expect(physicalHosts(sim,{sticky}).get(7)).toEqual([5]);
+});
