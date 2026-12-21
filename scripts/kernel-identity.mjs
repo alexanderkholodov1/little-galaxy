@@ -1,6 +1,6 @@
 // The live kernel's identity: SHA-256 over the packaged simulation, the replay/admission protocol and the shared
-// names, in a fixed order. Any change to how a galaxy evolves changes it; a galaxy keeps the identity it was created
-// with, and release provisioning opens a fresh Open Galaxy on a new one (apps/stand/src/open-sandbox.ts).
+// names, in a fixed order. Any change to how a galaxy evolves changes it; a frozen galaxy keeps the identity it was
+// recorded with, and release provisioning moves the Open Galaxy onto a new one (apps/stand/src/open-sandbox.ts).
 // usage: node scripts/kernel-identity.mjs   (prints the identity for packages/shared/src/prototype-kernel.ts)
 import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
