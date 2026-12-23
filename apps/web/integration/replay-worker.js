@@ -94,7 +94,11 @@ onmessage=({data})=>{
     }
     if(data.snapshot)void saveSnapshot(data.snapshot.tick,data.snapshot.holder);
     if(data.actions){replay.accept(data.actions);if(!verified)liveActions.push(...data.actions);}
-    if(data.tick!==undefined){if(replay && data.tick<replay.sim.steps)replay.reset();target=data.tick;}
+    if(data.tick!==undefined){
+      // a plain advance may open a new seek (a forward seek with no recorded moment): its frames carry that seek's key
+      if(playbackMode&&data.seekKey>seekKey){seekKey=data.seekKey;frameTarget=null;}
+      if(replay && data.tick<replay.sim.steps)replay.reset();target=data.tick;
+    }
     pump();
   }catch(error){reportError(error);}
 };

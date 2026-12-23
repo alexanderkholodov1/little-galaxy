@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 
-// Existing stable/beta tags remain valid; alpha identifiers may have dotted numeric levels.
+// Every tag the project has used: stable, beta and the old alpha (dotted levels, -rcN). New numbers: chooseReleaseVersion.
 export const releaseTagPattern = /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(?:alpha|beta)\.[1-9]\d*(?:\.(?:0|[1-9]\d*))*(?:-rc[1-9]\d*)?)?$(?![\s\S])/u;
 
 export function validateReleaseTag(tag) {
@@ -8,60 +8,54 @@ export function validateReleaseTag(tag) {
   return tag;
 }
 
-export const isAlphaTag = tag => releaseTagPattern.test(tag) && tag.startsWith('v1.0.0-alpha.');
+// The release line: the v1.0.0-alpha milestones and every version from v1.1.0 on. Older stable tags (v1.0.0, v1.0.1)
+// were a separate line and never take part in ordering.
+function parseTag(tag) {
+  const m = /^v(\d+)\.(\d+)\.(\d+)(?:-(alpha|beta)\.([\d.]+?))?(?:-rc(\d+))?$/u.exec(tag);
+  return m && { core: [m[1], m[2], m[3]].map(BigInt), label: m[4], nums: m[5]?.split('.').map(BigInt) ?? [], rc: BigInt(m[6] || 0) };
+}
+export const isLineTag = tag => releaseTagPattern.test(tag || '') && (tag.startsWith('v1.0.0-alpha.') || (() => {
+  const { core: [a, b] } = parseTag(tag);
+  return a > 1n || (a === 1n && b >= 1n);
+})());
 
-export function versionPrefix(text = '') {
-  return text.match(/^(v1\.0\.0-alpha\.[1-9]\d*(?:\.(?:0|[1-9]\d*))*(?:-rc[1-9]\d*)?)(?=$|[-/:\s])/u)?.[1];
+// Semver precedence on exact integers (arbitrarily large): the core, then a release above its prereleases, alpha below
+// beta, numeric identifiers in order, a longer equal-prefix prerelease later, and an -rcN after the same version without it.
+const cmp = (x, y) => (x < y ? -1 : x > y ? 1 : 0);
+export function compareTags(a, b) {
+  if (!isLineTag(a) || !isLineTag(b)) throw new Error('Only release-line tags (v1.0.0-alpha.*, v1.1.0 and later) can be compared.');
+  const l = parseTag(a), r = parseTag(b);
+  for (let i = 0; i < 3; i++) if (l.core[i] !== r.core[i]) return cmp(l.core[i], r.core[i]);
+  if (!l.label !== !r.label) return l.label ? -1 : 1;
+  if (l.label !== r.label) return l.label === 'alpha' ? -1 : 1;
+  for (let i = 0; i < Math.min(l.nums.length, r.nums.length); i++) if (l.nums[i] !== r.nums[i]) return cmp(l.nums[i], r.nums[i]);
+  return Math.sign(l.nums.length - r.nums.length) || cmp(l.rc, r.rc);
 }
 
-// All active tags have the same core and prerelease label. Compare numeric identifiers
-// exactly (including arbitrarily large values); a longer equal-prefix prerelease sorts later.
-export function compareAlphaTags(a, b) {
-  if (!isAlphaTag(a) || !isAlphaTag(b)) throw new Error('Only v1.0.0-alpha numeric tags can be compared.');
-  const [aa, ar] = a.split('-rc'), [bb, br] = b.split('-rc');
-  const left = aa.slice('v1.0.0-alpha.'.length).split('.').map(BigInt);
-  const right = bb.slice('v1.0.0-alpha.'.length).split('.').map(BigInt);
-  for (let i = 0; i < Math.min(left.length, right.length); i++) {
-    if (left[i] !== right[i]) return left[i] < right[i] ? -1 : 1;
-  }
-  return Math.sign(left.length - right.length) || (BigInt(ar || 0) < BigInt(br || 0) ? -1 : BigInt(ar || 0) > BigInt(br || 0) ? 1 : 0);
+export function newestTag(tags) {
+  return tags.filter(isLineTag).sort(compareTags).at(-1);
 }
 
-export function newestAlphaTag(tags) {
-  return tags.filter(isAlphaTag).sort(compareAlphaTags).at(-1);
+// CASPIAN versioning (caspian-kb system/versioning.md): he decides the number, and nothing here invents one.
+// A new release is stable vX.Y.Z or a beta vX.Y.Z-beta.N, whose fixes take vX.Y.Z-beta.N.M; the old alpha and -rc
+// tags stay valid history, ordered above, but no new number uses them.
+const NUMBER = String.raw`v(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-beta\.[1-9]\d*(?:\.(?:0|[1-9]\d*))*)?`;
+// The number a merge releases: the pull request's title "vX.Y.Z: …" (where he names it), else the target of a
+// milestone branch "<origin>/toward-vX.Y.Z". A hotfix branch "<tag>-<NNN>-fix-<part>" names only its origin.
+export function requestedVersion({ branch = '', title = '' } = {}) {
+  const fromTitle = title.match(new RegExp(`^(${NUMBER})(?=:|\\s|$)`, 'u'))?.[1];
+  if (fromTitle) return fromTitle;
+  return branch.match(new RegExp(`/toward-(${NUMBER})(?=$|[-/])`, 'u'))?.[1];
 }
 
-function nextChild(base, tags) {
-  if (base.includes('-rc')) {
-    const parent = base.replace(/-rc\d+$/u, '');
-    let rc = BigInt(base.split('-rc')[1]) + 1n;
-    while (tags.includes(`${parent}-rc${rc}`)) rc++;
-    return `${parent}-rc${rc}`;
+export function chooseReleaseVersion(tags, request = {}) {
+  const tag = requestedVersion(request), newest = newestTag(tags);
+  if (!tag || !isLineTag(tag)) {
+    throw new Error('Name the release: title the pull request "vX.Y.Z: …" or merge a milestone branch "<origin>/toward-vX.Y.Z".');
   }
-  let next = 1n;
-  for (const tag of tags.filter(isAlphaTag)) {
-    if (!tag.startsWith(base + '.')) continue;
-    const sibling = BigInt(tag.slice(base.length + 1).split('.')[0].split('-rc')[0]) + 1n;
-    if (sibling > next) next = sibling;
-  }
-  return `${base}.${next}`;
-}
-
-export function chooseReleaseVersion(tags, { branch = '', title = '' } = {}) {
-  const requested = versionPrefix(branch) || versionPrefix(title);
-  const newest = newestAlphaTag(tags);
-  if (requested && !tags.includes(requested) && (!newest || compareAlphaTags(requested, newest) > 0)) {
-    return { tag: requested, reason: `Use the free PR version ${requested}.` };
-  }
-  // An existing milestone remains the parent for its repeated merges (.9.1, .9.2).
-  // A sibling or older milestone does not: that request falls back under newest.
-  if (requested && tags.includes(requested) && (!newest || newest === requested || newest.startsWith(requested + '.'))) {
-    return { tag: nextChild(requested, tags), reason: `${requested} already exists; use its next free dotted level.` };
-  }
-  const tag = newest ? nextChild(newest, tags) : 'v1.0.0-alpha.1';
-  return { tag, reason: requested
-    ? `Requested ${requested} is lower than newest ${newest}; fall back to ${tag}.`
-    : newest ? `No PR version prefix; continue below newest ${newest}.` : 'No active alpha tags or PR prefix; begin at v1.0.0-alpha.1.' };
+  if (tags.includes(tag)) throw new Error(`${tag} is already released; name the next number in the pull request's title.`);
+  if (newest && compareTags(tag, newest) <= 0) throw new Error(`${tag} must be above the newest release ${newest}.`);
+  return { tag, reason: `Release ${tag}, as the pull request names it.` };
 }
 
 export function git(args, cwd) {

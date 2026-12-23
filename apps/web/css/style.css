@@ -21,7 +21,8 @@
   --st:env(safe-area-inset-top,0px); --sb:env(safe-area-inset-bottom,0px);
 }
 
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;
+  scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--crema) 38%,transparent) transparent}
 [hidden]{display:none !important}
 html{height:100%;margin:0}
 body{
@@ -107,6 +108,7 @@ body[data-mode="workshop"] .name-layer{opacity:0}
 .pill{display:inline-flex;align-items:center;gap:6px;height:44px;padding:0 18px 0 10px;border-radius:999px;
   font-weight:760;font-size:.9rem;color:var(--crema);letter-spacing:.01em}
 .pill svg{width:22px;height:22px}
+.pill:not(:has(svg)){padding:0 18px}   /* the narrow left side is for an icon */
 
 .icon-btn{position:relative;width:44px;height:44px;border-radius:999px;display:grid;place-items:center;color:var(--crema)}
 .icon-btn svg{width:22px;height:22px;grid-area:1/1}
@@ -196,6 +198,9 @@ body.splashing .brand{opacity:0;transform:translateY(8px) scale(.96)}
 @keyframes cool{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}
 .round-label{position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);
   font-size:.72rem;font-weight:760;letter-spacing:.06em;text-transform:uppercase;color:var(--lav-t);white-space:nowrap}
+/* the labels stand on the dark sky, not on the button: the light theme keeps their light colours */
+html[data-ui-theme=light] .round.toss .round-label{color:#7fe0c4}
+html[data-ui-theme=light] #btnAurora .round-label{color:#56ccf2}
 .round.ping{animation:ping .6s var(--spring)}
 @keyframes ping{0%{transform:scale(1)}35%{transform:scale(1.12,.9)}100%{transform:scale(1)}}
 
@@ -222,18 +227,21 @@ body.splashing .brand{opacity:0;transform:translateY(8px) scale(.96)}
 .focus.pop{animation:pop .55s var(--spring)}
 @keyframes pop{0%{transform:scale(.92,1.06);opacity:.4}100%{transform:none;opacity:1}}
 
-.credits-link{position:absolute;left:8px;bottom:calc(4px + var(--sb));display:inline-flex;align-items:center;justify-content:center;
-  min-height:44px;min-width:44px;padding:0 16px;border-radius:999px;border:1px solid #fff1de66;background:#182030ee;
-  font-size:.72rem;font-weight:760;letter-spacing:.06em;color:#fff1de}
-html[data-ui-theme=light] .credits-link{background:#fff1de;color:#182030;border-color:#18203066}
+.credits-link{position:absolute;left:8px;bottom:calc(4px + var(--sb));justify-content:center}
 .credits-link:hover{color:var(--brasa)}
 
-.credits{position:absolute;left:12px;bottom:calc(150px + var(--sb));width:min(310px,calc(100vw - 24px));
+.credits{position:absolute;left:12px;bottom:calc(150px + var(--sb));width:min(360px,calc(100vw - 24px));
   padding:18px 54px 18px 18px;border-radius:var(--r-sheet);display:flex;flex-direction:column;gap:4px;
   pointer-events:auto;transform-origin:12% 100%;
   animation:sheetin .5s var(--spring)}
 .credits > b{font-family:var(--f-display);font-weight:600;font-size:1rem}
+.credits{max-height:calc(100dvh - 210px - var(--sb));overflow-y:auto;overscroll-behavior:contain}
+/* text to read: a near-solid ground, legible where the blur is not drawn (WebKit without backdrop-filter) */
+.credits.glass{background:linear-gradient(165deg,rgba(38,40,52,.94),rgba(13,16,24,.96))}
+html[data-ui-theme=light] .credits.glass{background:#fff1de;color:#182030;border-color:#18203033}
+.credits > p{margin:8px 0 0;font-size:.86rem;line-height:1.5;text-wrap:pretty}
 .credits-who{font-weight:760;font-size:.95rem}
+.credits-tech{display:block;margin-top:12px}
 .credits-tech{font-size:.78rem;color:var(--lav-t);margin-top:4px;line-height:1.4}
 .credits-links{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .credits-links a{min-height:44px;display:inline-flex;align-items:center;padding:0 14px;text-decoration:none;color:inherit;
@@ -392,6 +400,8 @@ body.tossing .result{display:none !important}
   background:rgba(36,24,57,.92);box-shadow:inset 0 0 0 1.5px rgba(255,138,91,.55);display:flex;flex-direction:column;max-width:520px;margin:0 auto;bottom:auto;top:50%;transform:translateY(-50%);padding:24px;gap:8px}
 .load-err b{font-family:var(--f-display);font-weight:600;color:var(--brasa-l)}
 .load-err span{font-size:.86rem;color:var(--crema-2)}
+.load-err .pill[hidden]{display:none}
+.load-err .pill{width:fit-content;margin-top:12px;text-decoration:none;border:1px solid color-mix(in srgb,var(--crema) 35%,transparent)}
 
 /* ------------------------------------------------------------------ escritorio */
 @media (min-width:900px){
@@ -435,6 +445,12 @@ body.tossing .result{display:none !important}
 @media (max-width:370px){
   .dock{gap:8px}
   .dock .cta{font-size:.92rem;padding-right:16px}
+}
+/* until the sky has arrived its count is not zero: it is unknown */
+body:not([data-sky-ready="true"]) .brand-txt > span{visibility:hidden}
+/* the narrowest phones have no room for a fifth control beside the title or the way back; the language is in settings */
+@media (max-width:350px){
+  .top-actions .lang-switch{display:none}
 }
 @media (max-height:700px) and (max-width:899px){
   .ws-name{top:calc(62px + var(--st))}
@@ -502,7 +518,7 @@ html[data-motion="reduce"] *,html[data-motion="reduce"] *::before,html[data-moti
 }
 .home-footer .gesture-hint{position:static;max-width:100%;margin:0;pointer-events:none}
 .home-footer .gesture-hint.done{opacity:0;visibility:hidden}
-.home-footer .credits-link{position:static;min-width:88px;margin-top:-16px;pointer-events:auto;color:var(--lav-t)}
+.home-footer .credits-link{position:relative;inset:auto;min-width:88px;margin-top:-16px;pointer-events:auto}
 #sharedStatus{
   width:min(100%,480px);margin:0;padding:16px 24px;border-radius:var(--r-sheet);
   font-size:.9375rem;line-height:1.5;text-align:left;pointer-events:auto;
@@ -551,3 +567,11 @@ body:has(#loadErr:not([hidden])) .layer.is-on{visibility:hidden}
 .home-footer .focus,.home-footer .credits{position:relative;inset:auto;width:min(100%,480px);max-width:480px;pointer-events:auto}
 .home-footer:has(.credits:not([hidden])) .focus{display:none}
 body:has(#loadErr:not([hidden])) #timeRuler{visibility:hidden}
+
+/* a body that joins the galaxy: a ring on screen, readable at any zoom (world.js announce) */
+.ping-layer{position:fixed;inset:0;pointer-events:none;z-index:1;overflow:hidden}
+.ping-layer .ping{position:absolute;left:0;top:0;width:0;height:0}
+.ping-layer .ping::before,.ping-layer .ping::after{content:"";position:absolute;left:-28px;top:-28px;width:56px;height:56px;border-radius:50%;
+  border:2px solid var(--ping);box-shadow:0 0 14px var(--ping);opacity:0;animation:arrive-ring 1.3s var(--out, ease-out) 2}
+.ping-layer .ping::after{animation-delay:.35s}
+@keyframes arrive-ring{0%{transform:scale(.25);opacity:.95}100%{transform:scale(1.6);opacity:0}}

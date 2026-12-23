@@ -1,14 +1,14 @@
 {
   "size": 512,
-  "format": "RGBA8, no colour conversion",
+  "format": "RGBA8 in lossless WebP, no colour conversion",
   "sourceSHA256": "74d9368645f57cc1d8358127350cb2baa15045a4ea0c0ff278defd925f1d882f",
   "files": {
-    "px.png": "cad5ed58a5c020444adced02383fa68b416460ad0246ebd40a3693ecd0f5522c",
-    "nx.png": "cd033da99e45b9e34b9a0cf89a96d15b059bd657771f9bdea6a1eb71a0d02552",
-    "py.png": "dc75255593cdd4ee047b755301bfb3b0f95ebcb0912c6ffa67292333041b208d",
-    "ny.png": "0db47c78c23c0ad44920bff71edd45029e5c811aa79800d5b6ec451dba5c838d",
-    "pz.png": "a3db6b724aeb2f622f25594df8de89c77ec7c23f9015d42efd141a2a8999900d",
-    "nz.png": "e9566eac5a51782634a6302a2e38eb3321990c814d2619f8550f140ec69ec85f"
+    "px.webp": "a57c9dd9a3e5ca74d6eed8c46e262aeb187f33a9ae46347037e5bdb4c271afc9",
+    "nx.webp": "f857354a5d95194f03fac115d02dfce9d40587d66817e16ec9beb46316e9f181",
+    "py.webp": "01d440b966c408e0b7d2cc763cfac3c5ba0a3e49b1dcd691ab966c9a01cdf74e",
+    "ny.webp": "5abdc061ec3cc56e36b8a235a52429adfc45eee78d01e0d5e0641f74cbb20f07",
+    "pz.webp": "ce35c43e780ee9f12382fc8dd21a18838ae0546cc15d7bb9a5f047a4124e9959",
+    "nz.webp": "8d092c07b6689a1351b75934d31f41fc0e94a6cf3e519355635014d9936b67fa"
   },
   "comparisonMaxChannelError": 0
 }

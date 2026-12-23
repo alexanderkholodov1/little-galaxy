@@ -20,3 +20,8 @@ it('waits for the active selection before reading an unspecified galaxy, and fin
  const session=openSession();expect(api.batch).not.toHaveBeenCalled();
  choose(selection);await session;expect(api.batch.mock.calls[0][1]).toContain('galaxies/open');expect(api.anonymous).toHaveBeenCalledOnce();
 });
+it('opens the sky without an account when sign-up is refused, and leaves the sign-in to the first launch',async()=>{
+ vi.spyOn(console,'warn').mockImplementation(()=>{});
+ api.get.mockResolvedValue(selection);api.batch.mockResolvedValue(new Map());api.anonymous.mockRejectedValue(new Error('Saving is unavailable right now'));
+ const session=await openSession();expect(session.selection).toEqual(selection);expect(session.signIn).toBeTypeOf('function');
+});

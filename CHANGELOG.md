@@ -1,5 +1,67 @@
 # Changelog
 
+## 1.1.0 — the public release: a galaxy of many solar systems, a readable fair and its timelapse, 2026-12-21
+
+- The shared galaxy's simulation (a new live kernel, `proto4`). Each star keeps a family
+  of light bodies (four for the fire, two to four for other stars) on orbits 1.5 units
+  apart; a moon launched at a planet orbits that planet. When no nearby system has a free
+  orbit, the simulation ignites a nursery star beside the body, on the next place of the
+  galaxy, and a new solar system begins there. Bodies and homes are recorded in id order,
+  so every replay of a log gives the same state.
+- The Open Galaxy keeps its id, its accepted launches and its bodies. The release
+  migrates it in place to the new kernel (`ensureOpenSandbox`): it sets the kernel and
+  removes the states stored under the old one (live snapshot, checkpoint, certification),
+  which the new kernel re-derives from the log. The fair is untouched: its record,
+  kernel and nicknames stay as they were.
+- The sky says when a day's visits are spent and offers to try again; the narrowest phones keep
+  the way back clear of the other controls; the keeper's panel never shows a list from before
+  a change. Creating a galaxy is no longer refused
+  when the browser's clock runs slightly ahead of the server's.
+- The game's heavy files (scripts, sky, fonts) come from Cloudflare, whose static files have no
+  quota (`scripts/files-host.mjs`). The page, its styles, its worker and its data stay on its own
+  address, which also keeps a copy of everything for a visitor who cannot reach Cloudflare.
+- The Open Galaxy opens at once: the build ships its state computed by the current kernel
+  from the public log, which the client shows while the worker verifies it by a full
+  replay.
+- The fair is drawn readable. Bodies keep their true size at every zoom instead of
+  growing until they seemed inside their stars; each system's members are drawn on their
+  own circular orbits, turning at the rate the timelapse plays; a body is drawn in a new
+  system only after it has stayed there five simulated minutes, and travels there along a
+  smooth arc.
+- The timelapse plays at up to 240x. Each new body is announced with a ring, sparks and a
+  caption. At high speed, when the replay falls behind, it steps through the fair's
+  recorded moments (one each simulated minute) instead of re-simulating, so it keeps its
+  speed late in the fair; if a moment cannot be fetched it goes on simulating from the
+  nearest moment it holds.
+- Zoomed onto a body or a system of a recorded sky, a round arrow button returns to the
+  whole galaxy instead of the exit. Seeing the whole galaxy frames it closer and ignores
+  open cards. The galaxy dust no longer jumps up close (its angle is wrapped to one turn
+  before it reaches the GPU).
+- An About panel in Spanish and English: the game, the fair it was born for, its author
+  and links to his portfolio, LinkedIn, Instagram and GitHub. Page description and link
+  previews (Open Graph and Twitter cards with an image). The counter reads "bodies in this
+  galaxy".
+- Small phones: the timelapse controls take less of the screen and the six speeds share
+  one row. The About panel has a near-solid ground, legible where the browser draws no
+  blur.
+- Releases follow CASPIAN's versioning: a merge releases the number its pull request names
+  (its title, else its milestone branch's target), and nothing invents one; any other build is
+  named by `git describe` from the last release.
+- The title screen shows the galaxy centred behind the title, at a natural perspective; the
+  resting view frames the bodies, closer, with the arms reaching past the screen's edges.
+- One design for the controls: the switches in Settings have no circle around them, every back arrow is
+  centred and without a dot, About looks like the buttons beside it, scroll bars follow the theme, and the
+  timelapse speeds are at least 44px wide on phones. Settings shows the version that is running.
+- A link to a galaxy that does not exist offers the way to the Open Galaxy. A timelapse taken back to before
+  the system on screen existed shows the whole galaxy instead of empty space.
+- Names can be read from afar. A visit downloads a third less: the painted sky is stored in lossless WebP.
+- When the free database's daily allowance is spent, the game says that many people are visiting; when Google refuses
+  another anonymous account from a crowded network, the sky still opens and the first launch signs in. Notices never
+  show a raw error. With a mouse, the hint speaks of the wheel and clicks.
+- `rehearsal/**` branches and pull requests to `main` also run the rules, interface, live-deploy, acceptance and device suites (ten screens on three engines) on GitHub.
+- CI and the release run on Ubuntu 24.04 (Playwright's Chromium does not support the
+  newer `ubuntu-latest` image).
+
 ## 1.0.0-alpha.10.0-rc3 — every body inside the free band, a release that cannot check out a branch, 2026-10-30
 
 - The galaxy is centred by its drawn rims. Seen from above, the disc's near rim is

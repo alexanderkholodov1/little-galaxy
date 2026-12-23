@@ -1,5 +1,5 @@
 // sim/ — la física de Little Galaxy, sin DOM (se porta tal cual a la app real).
-export {Sim} from './core.js';
+export {Sim, NURSERY_ID} from './core.js';
 export {predict} from './predict.js';
 export {elements, circularSpeed, leaving, propagate, sampleOrbit} from './kepler.js';
 export {kdk, accelInto, energy, haloPotential} from './integrator.js';

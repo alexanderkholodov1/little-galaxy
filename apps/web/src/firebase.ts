@@ -31,9 +31,9 @@ export function startAnonymousSession(): Promise<void> {
   if (!auth) return Promise.reject(new Error('Session not configured'));
   authentication ??= auth.authStateReady().then(async () => {
     if (!auth.currentUser) await signInAnonymously(auth);
-  }).catch(() => {
+  }).catch((cause: unknown) => {
     authentication = undefined;
-    throw new Error('Saving is unavailable right now');
+    throw new Error('Saving is unavailable right now', {cause});
   });
   return authentication;
 }

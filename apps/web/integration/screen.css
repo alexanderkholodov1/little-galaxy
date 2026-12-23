@@ -1,4 +1,4 @@
-body[data-booth] .dock,body[data-booth] .gesture-hint,body[data-booth] .credits-link,body[data-booth] .top-actions,body[data-booth] #splash{display:none}
+body[data-booth] .dock,body[data-booth] .gesture-hint,body[data-booth] .credits-link,body[data-booth] .top-actions,body[data-booth] #galaxyVisits,body[data-booth] #splash{display:none}
 #boothPlaque{position:fixed;right:24px;bottom:24px;z-index:50;display:grid;gap:8px;font-variant-numeric:tabular-nums}
 #boothJoin{display:flex;gap:16px;align-items:center;text-decoration:none;color:#fff1de;font-family:'Figtree Variable',sans-serif}
 #boothJoin svg{background:#fff1de;width:112px;height:112px;border:8px solid #fff1de}

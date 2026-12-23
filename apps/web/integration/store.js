@@ -12,6 +12,7 @@ import {observeAction} from './homes.js';
 const openSession=async options=>(await import('./session.js')).openSession(options);
 import {launchIntent} from './replay.js';
 import {unpackLoaded} from './checkpoint.js';
+import {bundledOpening} from './opening-state.js';
 import {loadCertifiedTimeline,loadRecordedMoment,recordedEnd} from './certified-timeline.js';
 export function createSharedStore({galaxyId=null,booth=false,readOnly=false,replay=false,session=openSession}={}){
   let backend,loaded,stops=[],member='',selection,stopped=false;
@@ -34,6 +35,7 @@ export function createSharedStore({galaxyId=null,booth=false,readOnly=false,repl
         if(next&&loaded?.galaxy.id===next.id){loaded.galaxy=next;emit('manifest',next);}
       },error=>emit('error',error)));
       loaded=await unpackLoaded(await backend.store.loadGalaxy(S.galaxyId));
+      if(!replay)loaded=await bundledOpening(loaded)??loaded;
       // The shared loader already verifies this endpoint. Ordinary visits do not need the
       // scrubbing index or another restoration of the same state before their first frame.
       let atEndpoint=false;
@@ -58,7 +60,7 @@ export function createSharedStore({galaxyId=null,booth=false,readOnly=false,repl
     async setName(id,name){
       if(readOnly||loaded.galaxy.status!=='active'||loaded.galaxy.writePolicy==='frozen')throw new Error(say('sky.resting.title'));
       const current=loaded.player&&loaded.player.displayName!=='Anonymous'?loaded.player.displayName:'';
-      try{await backend.driver.get('config/live');await backend.store.setName(id,name);}
+      try{await backend.signIn?.();await backend.driver.get('config/live');await backend.store.setName(id,name);}
       catch(error){
         if(/kinder name/.test(error.message))emit('notice',say('name.kinder'));
         else throw error;
@@ -78,6 +80,7 @@ export function createSharedStore({galaxyId=null,booth=false,readOnly=false,repl
       try{
         // Re-anchor a long-lived session before deriving timestamps and the scheduled tick.
         // Keep the saved nonce if synchronization or admission fails.
+        await backend.signIn?.();
         await backend.driver.get('config/live');
         // The shared transaction assigns the tick on every attempt, after all reads.
         const accepted=await backend.store.launch(id,draft.intent);
@@ -88,10 +91,10 @@ export function createSharedStore({galaxyId=null,booth=false,readOnly=false,repl
     async recordings(){return (await backend.store.listGalaxies()).filter(g=>g.visibility==='public'&&g.status!=='active'&&g.writePolicy==='frozen');},
     async recordedMoment(entry){return loadRecordedMoment(backend.driver,loaded,entry);},
     async history(){return unpackLoaded(await backend.store.loadGalaxy(S.galaxyId,{history:true}));},
-    async claimSnapshot(holder){return !readOnly && !document.hidden && backend.store.claimSnapshotLease(S.galaxyId,holder);},
+    async claimSnapshot(holder){return !readOnly && !document.hidden && backend.signedIn?.()!==false && backend.store.claimSnapshotLease(S.galaxyId,holder);},
     async publishSnapshot(snapshot){return !readOnly && !document.hidden && backend.store.publishSnapshot(S.galaxyId,snapshot);},
     async save(){return false;},async legacy(){return [];},
-    touch(){if(!readOnly&&!document.hidden&&loaded?.galaxy.status==='active'&&member)return backend.store.touch(S.galaxyId).catch(()=>false);},
+    touch(){if(!readOnly&&!document.hidden&&backend.signedIn?.()!==false&&loaded?.galaxy.status==='active'&&member)return backend.store.touch(S.galaxyId).catch(()=>false);},
     now:()=>backend.clock.now(),stop,
   };
   return S;

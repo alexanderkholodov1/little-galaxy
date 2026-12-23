@@ -4,6 +4,9 @@ import {createCertifier} from '../../apps/web/integration/certify.js';
 import {verifyCertified} from '../../apps/web/integration/checkpoint.js';
 import {redactRecord} from '../../apps/web/integration/record-attribution.js';
 import {publicExport,saveExport} from './public-data.mjs';
+import {Replay,KERNEL} from '../../apps/web/integration/replay.js';
+import {canonicalState} from '../../apps/web/integration/checkpoint.js';
+import {verifyTail} from '../../packages/shared/src/index.ts';
 export const recordsDirectory='.tmp/published-records';
 export async function prepareRecords(docs,{output=recordsDirectory}={}){
  await rm(output,{recursive:true,force:true});await mkdir(output,{recursive:true});
@@ -31,7 +34,24 @@ export async function prepareRecords(docs,{output=recordsDirectory}={}){
   for(const [key,value]of files){meta.files[key]=await canonicalHash(value);await writeFile(`${dir}/${key}.json`,JSON.stringify(value));}
   catalogue.galaxies.push(meta);
  }
- await writeFile(`${output}/index.json`,JSON.stringify(catalogue));return catalogue;
+ await writeFile(`${output}/index.json`,JSON.stringify(catalogue));
+ await prepareOpenings(docs,{output});
+ return catalogue;
+}
+/** The open galaxy's state now, by the current kernel, from its whole accepted log (apps/web/integration/opening-state.js). */
+export async function prepareOpenings(docs,{output=recordsDirectory,now=Date.now()}={}){
+ await mkdir(`${output}/opening`,{recursive:true});
+ for(const [path,g]of docs){
+  if(!/^galaxies\/[^/]+$/.test(path)||g.status!=='active'||g.visibility!=='public')continue;
+  const actions=[];for(let i=0;docs.get(`${path}/logPages/${i}`);i++)actions.push(...docs.get(`${path}/logPages/${i}`).entries);
+  actions.sort((a,b)=>a.sequence-b.sequence);if(!actions.length)continue;
+  const genesis=[];for(const chunk of g.genesis??[])genesis.push(...docs.get(`${path}/genesis/${chunk.id}`).bodies);
+  const replay=new Replay({galaxy:{...g,kernel:KERNEL},actions,genesis});
+  replay.advanceTo(Math.max(actions.at(-1).intent.effectiveTick,Math.floor((now-g.epoch-60000)*.12)));
+  const state=canonicalState(replay.state()),covered=actions.filter(a=>a.sequence<=replay.sequence);
+  await writeFile(`${output}/opening/${g.id}.json`,JSON.stringify({schemaVersion:1,galaxyId:g.id,generation:g.generation,kernel:KERNEL,
+   sequence:replay.sequence,tick:replay.sim.steps,logHash:await verifyTail(covered,0,'',false),state,replayHash:await canonicalHash(JSON.parse(state))}));
+ }
 }
 export async function prepareReleaseRecords(){
  const exportPath=process.env.GALAXY_PUBLIC_EXPORT??'.tmp/production-export.json';

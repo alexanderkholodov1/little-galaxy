@@ -1,7 +1,7 @@
 import {randomBodyName} from './strings/body-names.js';
 import {setupTheme} from '../integration/theme.js';
 import {startSharedWorld} from '../integration/shared-world.js';
-import {simulationFor} from '../integration/kernel-routing.js';
+import {simulationFor, isRecordedKernel} from '../integration/kernel-routing.js';
 import {setupScreen} from '../integration/screen.js';
 import {recoverWorkshop} from '../integration/draft.js';
 // main.js — Little Galaxy · "Fogata". Orquesta el mundo 3D, el sonido y el vidrio.
@@ -13,6 +13,7 @@ import {circularSpeed, GM} from './physics.js';
 import {t, register, translateDom, onLang, getLang, setLang} from './i18n.js';
 import {createLocalStore} from './store.js';
 import {track, flush} from '../integration/metrics.js';
+import {currentVersion} from '../integration/version.js';
 import {getPlayer, askPlayer} from './ui/player.js';
 import {loadPrefs, savePrefs as storePrefs, createPrefsPanel} from './ui/prefs.js';
 import {createLabels} from './ui/labels.js';
@@ -34,6 +35,7 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const numberFormats=new Map();
 const fmt=(n,d=0)=>{const key=getLang()+':'+d;if(!numberFormats.has(key))numberFormats.set(key,new Intl.NumberFormat(getLang(),{minimumFractionDigits:d,maximumFractionDigits:d}));return numberFormats.get(key).format(n);};
+const counted = (key, n) => t(key + (n === 1 ? '.one' : '.other'), {n});
 const DEBUG = import.meta.env.DEV && /[?&]debug\b/.test(location.search);
 window.__FOG_OK = false;
 
@@ -111,11 +113,12 @@ async function boot(){
   try{renderer=createRenderer(canvas);void preloadSky().then(texture=>renderer.initTexture(texture)).catch(()=>{});}
   catch(err){console.error(err);window.__FOG_FAIL?.('webgl');return;}
   const galaxy=await Promise.race([manifest,loading.then(loaded=>loaded.galaxy)]);
-  try{world=createWorld(canvas,{renderer,rm:RM,Simulation:simulationFor(galaxy)});}
+  try{world=createWorld(canvas,{renderer,rm:RM,Simulation:simulationFor(galaxy),lanes:isRecordedKernel(galaxy)});}
   catch(err){console.error(err);window.__FOG_FAIL?.('webgl');return;}
   performance.mark('galaxy-world');
   // measurable from the first drawn sky, which can come before the deferred shader work finishes
   window.__galaxyDiscs = () => world.discPixels();
+  window.__galaxySystems = () => world.systemsInfo(); window.__galaxyFly = id => world.flyToSystem(id); window.__galaxyCam = () => world.cameraState();
   window.__galaxyFrame = () => ({discs:world.discBoxes(), band:world.freeBand(), flying:world.isFlying()});
   world.shared=true;world.frame(0);
   const warming=world.prepare();
@@ -145,10 +148,10 @@ async function boot(){
   translateDom();
   onLang(relang);
   world.on('frame', onFrame);
-  const openingPlayer=S.player;let recoveringPlayer=false;
+  const openingPlayer=S.player;let recoveringPlayer=false,recoverIn=5000;
   async function recoverPlayer(){
     try{const player=await store.restorePlayer?.();if(player&&S.player===openingPlayer){S.player=player;world.owner=store.owner();prefsPanel?.refresh();}}
-    catch{setTimeout(recoverPlayer,5000);}
+    catch{setTimeout(recoverPlayer,recoverIn);recoverIn=Math.min(recoverIn*2,300000);}
   }
   world.on('frame',()=>{if(!recoveringPlayer&&document.body.dataset.galaxyDrawn==='true'){recoveringPlayer=true;setTimeout(recoverPlayer,0);}});
   wireWorldEvents();
@@ -204,6 +207,10 @@ async function boot(){
       const r = el.getBoundingClientRect();
       // a tall element is a card or dialog over the galaxy, unless it is a sheet anchored to the bottom edge
       if(r.width < 1 || r.height < 1 || (r.height > h*0.32 && r.bottom < h - 1)) continue;
+      // a body's card or the About panel sits over the galaxy; framing around it zoomed the whole galaxy far out
+      if(el.closest('#focusCard, #credits')) continue;
+      // the title screen floats over the galaxy, which fills the whole screen behind it
+      if(el.closest('#welcome')) continue;
       if(el.checkVisibility && !el.checkVisibility({opacityProperty:true, visibilityProperty:true})) continue;
       const mid = (r.top + r.bottom)/2;
       // above: only the header's controls (an opened card there must not move the galaxy); below: controls and panels
@@ -293,8 +300,11 @@ function setupHome(){
   $('#btnAurora').addEventListener('click', () => triggerAurora('button'));
   const toss = $('#btnToss');
   toss.addEventListener('click', () => { audio.tap(3); windup(toss, () => enterToss()); });
+  // zoomed in: the recorded skies swap their exit for a way back to the whole galaxy (timelapse.css)
+  new MutationObserver(() => { document.body.dataset.zoomed = String(!$('#btnRecenter').hidden); }).observe($('#btnRecenter'), {attributes:true, attributeFilter:['hidden']});
   $('#btnRecenter').addEventListener('click', () => { audio.tap(1); closeFocus(); world.recenter(); $('#btnRecenter').hidden = true; audio.whoosh(.6); });
   $('#focusClose').addEventListener('click', () => { audio.back(); closeFocus(); });
+  if(matchMedia('(hover: hover) and (pointer: fine)').matches){ const hint = $('#homeHint span'); hint.dataset.i18n = 'home.hint.mouse'; hint.textContent = t('home.hint.mouse'); }
   setTimeout(() => $('#homeHint').classList.add('done'), 9000);
 }
 function windup(btn, then){
@@ -303,7 +313,7 @@ function windup(btn, then){
   setTimeout(() => { btn.classList.remove('windup'); then(); }, 170);
 }
 function updateCount(){
-  const n = world.entries.filter(e => !e.toy).length;
+  const n = world.entries.filter(e => !e.toy && !e.nursery).length;   // what people launched; new stars light on their own
   updateSystems();
   $('#countN').textContent = n;
   const l = $('#countLabel'),prefix=S.frozen||world.replay?'home.recorded':'home.count'; l.dataset.i18n = prefix+(n===1?'.one':'.other'); l.textContent = t(l.dataset.i18n);
@@ -321,7 +331,7 @@ function openFocus(e){
   $('#focusKind').classList.toggle('toy', !!e.toy || (!mine && e.sb.comet));
   $('#focusName').textContent = e.name;
   const by = e.maker && !e.maker.anon && e.maker.name ? e.maker.name : null;
-  $('#focusBy').textContent = mine ? t('focus.by.mine', {ago:ago(e.born)}) : e.toy ? t('focus.by.toy')
+  $('#focusBy').textContent = mine ? t('focus.by.mine', {ago:ago(e.born)}) : e.toy ? t('focus.by.toy') : e.nursery ? t('focus.by.nursery')
     : by ? t('focus.by.name', {name:by}) : e.maker ? t('focus.by.anon') : t('focus.by.other');
   card.hidden = false;
   card.classList.remove('pop'); void card.offsetWidth; card.classList.add('pop');
@@ -334,7 +344,7 @@ function openFire(){
   $('#focusKind').textContent = t('focus.fire.kind'); $('#focusKind').classList.remove('mine', 'toy');
   $('#focusName').textContent = t('focus.fire.name');
   $('#focusBy').textContent = t('focus.fire.by');
-  $('#focusOrbit').textContent = t('focus.fire.orbit', {n:world.entries.length});
+  $('#focusOrbit').textContent = counted('focus.fire.orbit', world.systemsInfo().find(s => s.fire)?.members ?? 0);
   card.hidden = false; card.classList.remove('pop'); void card.offsetWidth; card.classList.add('pop');
   glass.add(card); glass.refresh(card);
 }
@@ -694,7 +704,7 @@ async function ensurePlayer(){
   try{ return await asking; } finally { asking = null; }
 }
 function goLaunch(){
-  if(S.frozen || store.readOnly){toast(t('shared.frozen')); return;}
+  if(S.frozen || store.readOnly){toast(t('sky.resting.title')); return;}
   world.pendingName = S.name;
   world.pendingMaker = makerOf(S.player);
   world.moveBenchToPad();
@@ -903,6 +913,7 @@ function wireWorldEvents(){
   });
   world.on('tap-fire', () => { audio.petFire(); if(S.mode === 'home') openFire(); });
   world.on('tap-empty', () => { if(S.mode === 'home' && S.focus){ closeFocus(); } closeCredits(); });
+  world.on('view-lost', () => { closeFocus(); $('#btnRecenter').hidden = true; });
   world.on('camera-user', () => {
     if(S.mode !== 'home') return;
     if(!S.homeTouched){ S.homeTouched = true; $('#homeHint').classList.add('done'); }
@@ -985,8 +996,8 @@ function fillSystems(list, force){
   for(const s of list){
     const li = document.createElement('li'), b = document.createElement('button');
     b.className = 'sys-item'; b.title = t('systems.hint');
-    const name = s.fire ? t('systems.fire') : (s.names[0] || t('type.' + (s.kinds[0] === 'blackhole' ? 'blackhole' : 'star') + '.label'));
-    b.innerHTML = `<i class="sys-dot${s.fire ? ' fire' : s.kinds.includes('blackhole') ? ' dark' : ''}" aria-hidden="true"></i><span>${esc(name)}</span><small class="num">${esc(t('systems.count', {n:s.members}))}</small>`;
+    const name = s.fire ? t('systems.fire') : s.nursery ? t('labels.nursery').replace(/^./u, c => c.toUpperCase()) : (s.names[0] || t('type.' + (s.kinds[0] === 'blackhole' ? 'blackhole' : 'star') + '.label'));
+    b.innerHTML = `<i class="sys-dot${s.fire ? ' fire' : s.kinds.includes('blackhole') ? ' dark' : ''}" aria-hidden="true"></i><span>${esc(name)}</span><small class="num">${esc(counted('systems.count', s.members))}</small>`;
     b.addEventListener('click', () => { audio.tap(2); closeSystems(); closeFocus(); world.flyToSystem(s.id); $('#btnRecenter').hidden = false; });
     li.append(b); ul.append(li);
   }
@@ -1009,7 +1020,7 @@ function setupSound(){
 /* ================================================================== preferencias (R16) y nombres (R3) */
 function setupPrefs(){
   const btn = $('#btnPrefs');
-  prefsPanel = createPrefsPanel({t, onLang, getLang, setLang, glass,
+  prefsPanel = createPrefsPanel({version:currentVersion.version, t, onLang, getLang, setLang, glass,
     player: () => S.player && {name:S.player.displayName, anonymous:S.player.anonymous},
     onEditName: async () => {
       audio.tap(2);
@@ -1157,5 +1168,12 @@ function setupDebug(){
   });
 }
 
-const start = () => boot().catch(err => { console.error(err); window.__FOG_FAIL && window.__FOG_FAIL('boot'); });
+// Say what really happened: the free database's daily allowance is spent, the network is gone, or the link names no galaxy.
+function failure(err){
+  const said = `${err?.code || ''} ${err?.message || ''}`;
+  if(/resource.exhausted|\(429\)|quota exceeded/i.test(said)) return 'busy';
+  if(!navigator.onLine || /failed to fetch|networkerror|load failed|unavailable|client is offline/i.test(said)) return 'cdn';
+  return QS.get('g') || QS.get('galaxy') ? 'galaxy' : 'boot';
+}
+const start = () => boot().catch(err => { console.error(err); window.__FOG_FAIL && window.__FOG_FAIL(failure(err)); });
 document.readyState === 'loading' ? addEventListener('DOMContentLoaded', start) : start();

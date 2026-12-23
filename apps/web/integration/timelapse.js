@@ -20,11 +20,11 @@ export class Playback {
   at(){return Math.min(this.duration,this.position+(this.playing?(this.now()-this.anchor)*.12*this.speed:0));}
   play(){if(this.position>=this.duration)this.position=0;this.anchor=this.now();this.playing=true;}
   pause(){this.position=this.tick();this.anchor=this.now();this.playing=false;}
-  setSpeed(speed){if(!(speed>0&&speed<=120))throw new Error('Invalid playback speed');this.position=this.tick();this.anchor=this.now();this.speed=speed;}
+  setSpeed(speed){if(!(speed>0&&speed<=240))throw new Error('Invalid playback speed');this.position=this.tick();this.anchor=this.now();this.speed=speed;}
   seek(tick){if(!Number.isFinite(tick))return;this.position=Math.min(this.duration,Math.max(0,Math.floor(tick)));this.anchor=this.now();if(this.position===this.duration)this.playing=false;}
 }
 const time=tick=>{const seconds=Math.floor(tick/120);return `${Math.floor(seconds/3600)}:${String(Math.floor(seconds/60)%60).padStart(2,'0')}:${String(seconds%60).padStart(2,'0')}`;};
-const SPEEDS=[0.25,1,4,16,60];
+const SPEEDS=[0.25,1,4,16,60,240];
 export function setupTimelapse({loaded,request,now}){
   const g=loaded.galaxy,duration=Math.max(0,loaded.head.effectiveTick,Math.ceil(((g.frozenAt??now())-g.epoch)*.12));
   const playback=new Playback(duration);playback.seek(duration);playback.speed=60;
@@ -33,6 +33,8 @@ export function setupTimelapse({loaded,request,now}){
   const footer=document.createElement('footer');footer.id='timeRuler';footer.className='glass';
   const name=document.createElement('h1');footer.append(name);
   const record=document.createElement('p');footer.append(record);
+  // who just launched what, as the playback reaches it
+  const news=document.createElement('p');news.className='replayNews';news.setAttribute('aria-live','polite');footer.append(news);
   const controls=document.createElement('div');controls.className='timeControls';
   const play=document.createElement('button');play.id='replayPlay';play.type='button';play.className='pill glass';
   const speeds=document.createElement('div');speeds.id='replaySpeed';speeds.setAttribute('role','radiogroup');
@@ -45,6 +47,8 @@ export function setupTimelapse({loaded,request,now}){
   controls.append(play,speeds,clock);
   const scrub=document.createElement('input');scrub.type='range';scrub.min='0';scrub.max=String(duration);scrub.value='0';scrub.step='1';scrub.id='replayScrub';
   footer.append(controls,scrub);document.body.append(footer);
+  // a body's card opens above the controls, whatever height they wrap to (timelapse.css)
+  if(typeof ResizeObserver==='function')new ResizeObserver(()=>document.documentElement.style.setProperty('--ruler-h',`${Math.ceil(footer.getBoundingClientRect().height)}px`)).observe(footer);
   let presented=duration,pending=null;
   function seek(tick,resume=playback.playing){
     playback.pause();playback.seek(tick);pending={tick:playback.position,resume};
@@ -101,5 +105,7 @@ export function setupTimelapse({loaded,request,now}){
   // Play owns its clock feed, including when the live-world visibility scheduler is suspended.
   const timer=setInterval(()=>{if(playback.playing&&!pending)request(playback.tick());render();},100);
   playback.dispose=()=>{clearInterval(timer);language.disconnect();footer.remove();};
+  let newsTimer=0;
+  playback.announce=text=>{news.textContent=text;news.classList.remove('show');void news.offsetWidth;news.classList.add('show');clearTimeout(newsTimer);newsTimer=setTimeout(()=>news.classList.remove('show'),4500);};
   return playback;
 }

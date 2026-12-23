@@ -1,44 +1,32 @@
 # Automatic releases from main
 
-A shipping merge releases without editing a package version or a separate version counter.
-Versions retain the owner's hierarchy: milestone `v1.0.0-alpha.N`, work package
-`v1.0.0-alpha.N.M`, and commit `1.0.0-alpha.N.M.K`. The branch/title already describing that
-milestone supplies the release request. No extra release label, version-file edit or manual tag
-is needed. Package versions remain development/workspace metadata.
+A shipping merge releases the number the pull request names, following CASPIAN's versioning
+(caspian-kb `system/versioning.md`): he decides the number; nothing here invents one. No package
+version, version file or manual tag is edited. A build that is not a release is named by
+`git describe` from the last release (`1.1.0-21-g1a2b3c4`).
 
-## Allocation rules
+## The number
 
-The active line is `v1.0.0-alpha.N[.M...][-rcN]`, with numeric identifiers and no leading zeros.
-The allocator reads the **PR head branch first**, then the PR title if the branch has no valid
-leading version. A descriptive suffix is allowed: `v1.0.0-alpha.9-close` requests
-`v1.0.0-alpha.9`; `v1.0.0-alpha.9.4: Finish tests` requests `v1.0.0-alpha.9.4`.
+A new release is stable `vX.Y.Z` (the middle digit for new capabilities, the last for fixes to
+production) or a beta `vX.Y.Z-beta.N`, whose hotfixes take `vX.Y.Z-beta.N.M`. It is read from:
 
-| Request and existing tags | Allocated release |
+1. the pull request's title, `vX.Y.Z: …` (where he names it);
+2. else the target of the milestone branch, `<origin>/toward-vX.Y.Z`.
+
+A hotfix branch (`<tag>-<NNN>-fix-<part>`) names only its origin, so its title carries the number.
+
+| Request and existing tags | Result |
 | --- | --- |
-| Branch `v1.0.0-alpha.10.0-rc1`, newest alpha.9 | `v1.0.0-alpha.10.0-rc1` (exact requested candidate) |
-| Branch `v1.0.0-alpha.9-close`, newest alpha.8 | `v1.0.0-alpha.9` (exact requested tag is free) |
-| Unversioned branch, title `v1.0.0-alpha.9: Close`, newest alpha.8 | `v1.0.0-alpha.9` |
-| Branch alpha.9, alpha.9 already exists | `v1.0.0-alpha.9.1` |
-| Branch alpha.9, alpha.9 and alpha.9.1 exist | `v1.0.0-alpha.9.2` |
-| Branch alpha.9.4, alpha.9.4 already exists | `v1.0.0-alpha.9.4.1` |
-| No branch/title version, newest alpha.8 | `v1.0.0-alpha.8.1` |
-| No branch/title version, newest alpha.8.1 | `v1.0.0-alpha.8.1.1` |
-| Branch alpha.8, newest alpha.9 | `v1.0.0-alpha.9.1`, with an explicit stale-request explanation |
+| Branch `v1.0.0-alpha.10.0-rc3/toward-v1.1.0` | `v1.1.0` |
+| Title `v1.2.0-beta.1: First beta`, newest v1.1.0 | `v1.2.0-beta.1` |
+| Title `v1.2.0-beta.1.1: Patch`, newest v1.2.0-beta.1 | `v1.2.0-beta.1.1` |
+| No number, or an old-style `alpha`/`-rcN` number | fails: name the release |
+| A number already released, or not above the newest release | fails, saying which |
 
-An already-released milestone remains the parent of its repeated merges when the newest tag is
-that milestone or one of its descendants. This is the rule-2 case: repeated alpha.9 merges advance
-alpha.9.1, alpha.9.2, etc. An older milestone or sibling outside that current subtree falls back
-under the newest tag (rule 4). If the requested parent tag itself is free but lower than its existing
-descendants, it also falls back: publishing that free parent would reduce precedence.
-
-"Next free dotted level" means the next numeric child above every occupied child and its
-descendants, not filling a gap that would sort below a release. For example, alpha.9.1 and
-alpha.9.3.4 under an existing alpha.9 lead to alpha.9.4. All allocation results exceed every reserved
-active-line tag under numeric semver precedence: 9.10 sorts above 9.2, and 9.1 sorts above 9.
-Numeric comparison uses BigInt, including values beyond JavaScript's safe integer range.
-Historical stable/beta tags are outside this current alpha line; old v1.0.1 cannot force a new
-alpha release backwards or change the approved latest alpha.8. With no active tags and no request,
-the first release is v1.0.0-alpha.1.
+The old `v1.0.0-alpha.N[.M...][-rcN]` tags stay valid history and are ordered below v1.1.0 by
+numeric semver precedence (BigInt, so any size); the older stable v1.0.0 and v1.0.1 were a separate
+line and take no part in ordering. If another merge takes the named number first, the release stops
+and says so instead of choosing another.
 
 ## What a PR shows
 
@@ -55,7 +43,7 @@ branch/title, including after branch deletion. GitHub documents the final merge 
 squash and rebase methods in its [pull request API](https://docs.github.com/en/rest/pulls/pulls#get-a-pull-request).
 The [commit-to-PR API](https://docs.github.com/en/rest/commits/commits#list-pull-requests-associated-with-a-commit)
 is paginated and uses the workflow token with `pull-requests: read`. Ambiguous/malformed responses
-and API failures fail loudly; a verified empty result means direct push and uses the no-prefix rule.
+and API failures fail loudly; a verified empty result means a direct push, which names no number and fails.
 PR metadata is parsed as data and never interpolated into shell commands.
 
 Each reservation refreshes remote tags and main. It refuses an old commit superseded by a newer
@@ -96,7 +84,7 @@ PR #13 failure: a previously tagged package version can never suppress a shippin
    Every subsequent job checks out that exact commit. The release build passes `RELEASE_TAG` through Turbo into Vite; `createVersionFile`
    stamps its version without `v`, the full commit SHA and UTC build time into `version.json` and
    the runtime version constants. Release builds reject malformed tags and missing commit IDs.
-   The package version remains a fallback for development builds. Build caching remains disabled.
+   Any other build is named by `git describe`. Build caching remains disabled.
 3. Build/privacy runs once. The artifact is `galaxy-dist-<tag>.tar.gz`, plus `version.json` and
    `SHA256SUMS`. The `little-galaxy-rules` environment then deploys rules/indexes and the migration with
    season restoration without manual review: the merge is the approval. No PR suite is repeated here.
@@ -132,8 +120,8 @@ numeric levels; the final lookahead prevents accepting a trailing newline):
 
 Examples: `v1.0.0-alpha.9`, `v1.0.0-alpha.9.4.1`, `v1.0.0-alpha.9.0.12`, and historical
 `v1.0.1`. Reject `v1.0.0-alpha.09`, `v1.0.0-alpha.9.04` and `v1.0.0-alpha.9-a4`.
-The generated subset is `v1.0.0-alpha.N[.M...]`; dotted-level compatibility is required now,
-including alpha.8.1, alpha.9.1 and work-package releases. This work does not change portfolio.
+New releases are `vX.Y.Z` and `vX.Y.Z-beta.N[.M]`; the portfolio's receiver (`/^v\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/`)
+accepts them, checked on its main on 2026-12-21. This work does not change portfolio.
 The local portfolio checkout inspected during this handoff selects its latest published release by
 `published_at`, not semver; its broad tag regex already accepts dotted levels. Remote receiver state
 is not certified here. This allocator independently enforces numeric semver precedence in the active
@@ -160,3 +148,18 @@ and the exact client are released and the client is confirmed live, `open-sandbo
 creates/selects an open current-kernel galaxy. Activation is deliberately after client publication
 so an older browser never receives a newly selected incompatible kernel before it can reload.
 The original frozen generation is never relabelled, unfrozen or edited by this setup.
+
+## Heavy files on Cloudflare
+
+Firebase Hosting's free transfer (10 GB a month for the whole portfolio project) runs out with a public announcement,
+and then every site of the project is disabled. So `scripts/files-host.mjs` puts the built client's scripts, sky and
+fonts on the Cloudflare Worker `little-galaxy-files` (files only, no code; static requests are free and unlimited) and
+points `index.html` and the font addresses there.
+
+- A release uses the stable address and keeps the files of the last five releases, for open pages and rollbacks. It runs
+  before the package is made, so the candidate tests what is published. A pull request gets an address of its own.
+- The page, its styles, its worker, its data and the keeper's panel stay on the site. So does a copy of every file:
+  a visitor whose browser cannot reach Cloudflare within four seconds plays from the site.
+- It needs the secret `CLOUDFLARE_API_TOKEN` (template "Edit Cloudflare Workers") and the variable
+  `CLOUDFLARE_ACCOUNT_ID`. Without them, or if the upload fails, the release goes out from the site alone and the
+  workflow shows a warning: publish again once it is fixed, since that release spends Firebase's transfer.

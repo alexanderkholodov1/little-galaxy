@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 import http from 'node:http';
 import path from 'node:path';
-import {readFile,readdir,mkdir} from 'node:fs/promises';
+import {cp,readFile,readdir,mkdir,rm} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
-import {chromium,expect} from '@playwright/test';
+import {chromium,expect,firefox,webkit} from '@playwright/test';
 import {runDemo,run} from './demo-emulators.mjs';
+import {pointClient} from './files-host.mjs';
 const root=path.resolve(import.meta.dirname,'..'),artifacts=path.join(root,'.live-safety');
 process.chdir(root);
 const demo={VITE_FIREBASE_API_KEY:'demo-key',VITE_FIREBASE_AUTH_DOMAIN:'demo-little-galaxy.firebaseapp.com',VITE_FIREBASE_PROJECT_ID:'demo-little-galaxy',VITE_FIREBASE_STORAGE_BUCKET:'demo',VITE_FIREBASE_MESSAGING_SENDER_ID:'0',VITE_FIREBASE_APP_ID:'demo'};
@@ -31,6 +32,41 @@ if(!process.argv.includes('--serve')){
  });
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  const origin=`http://127.0.0.1:${server.address().port}`;
+ // The files host, a second origin: it answers, refuses, never answers, or breaks after its first answer.
+ let host='answers';const served=[];
+ const files=http.createServer(async(req,res)=>{
+  if(host==='hangs')return;
+  const name=new URL(req.url,'http://localhost').pathname.slice(1),bytes=name==='ok.txt'?'ok':await readFile(path.join(artifacts,'a',name)).catch(()=>null);
+  if(host==='refuses'||!bytes||(host==='breaks'&&name!=='ok.txt')){res.writeHead(503).end();return;}
+  served.push(name);
+  res.writeHead(200,{'Access-Control-Allow-Origin':'*','Cache-Control':'no-store','Content-Type':name.endsWith('.js')?'application/javascript':name.endsWith('.webp')?'image/webp':'font/woff2'});res.end(bytes);
+ });
+ await new Promise(resolve=>files.listen(0,'127.0.0.1',resolve));
+ await rm(path.join(artifacts,'c'),{recursive:true,force:true});await cp(path.join(artifacts,'a'),path.join(artifacts,'c'),{recursive:true});
+ await pointClient(path.join(artifacts,'c'),`http://127.0.0.1:${files.address().port}`);
+ const opensFromFilesHost=async(engine,name,args=[])=>{
+  const visitor=await engine.launch({args});
+  try{
+   for(const state of ['answers','refuses','breaks','hangs']){
+    host=state;served.length=0;const own=[],errors=[],page=await visitor.newPage({viewport:{width:390,height:844}});
+    page.on('request',request=>{const url=new URL(request.url());if(url.origin===origin&&url.pathname.includes('/assets/'))own.push(url.pathname.split('/').at(-1));});
+    page.on('pageerror',error=>errors.push(error.message));
+    await page.goto(`${origin}/little-galaxy/?emulators=1`,{waitUntil:'commit'});
+    await expect(page.locator('body'),`${name}, files host ${state}`).toHaveAttribute('data-sky-ready','true',{timeout:45000});
+    await expect(page.locator('body')).toHaveAttribute('data-galaxy-drawn','true',{timeout:30000});
+    expect(errors).toEqual([]);await expect(page.locator('#loadErr')).toBeHidden();
+    expect(await page.locator('canvas').count()).toBeGreaterThan(0);
+    if(state==='answers'){
+     // Only the styles and the worker come from the page's own site.
+     expect(own.filter(file=>!/\.css$|^replay-worker/.test(file)),name).toEqual([]);
+     expect(own.some(file=>file.startsWith('replay-worker')),name).toBe(true);
+     for(const kind of [/game-.*\.js$/,/session-.*\.js$/,/\.webp$/,/\.woff2$/])expect(served.some(file=>kind.test(file)),`${name} ${kind}`).toBe(true);
+    }else{expect(own.some(file=>/^game-.*\.js$/.test(file)),`${name} ${state}`).toBe(true);}
+    await page.close();
+   }
+   console.log(`PASS: ${name} opens with the files host answering, refusing, breaking and hanging.`);
+  }finally{await visitor.close();}
+ };
  const browser=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  try{
   const phone=await browser.newPage({viewport:{width:390,height:844}}),screen=await browser.newPage({viewport:{width:1000,height:700}});
@@ -57,6 +93,10 @@ if(!process.argv.includes('--serve')){
   console.log('PASS: real Vite A→B deleted entry, live draft edits, saved update and B→A rollback; booth remains visitable.');
   await mkdir(path.join(artifacts,'evidence'),{recursive:true});await phone.screenshot({path:path.join(artifacts,'evidence/phone.png')});
   await phone.close();await screen.close();await browser.close();
+  release='c';
+  const engines={chromium:[chromium,['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']],firefox:[firefox],webkit:[webkit]};
+  for(const name of (process.env.GALAXY_FILES_ENGINES??'chromium').split(','))await opensFromFilesHost(engines[name][0],name,engines[name][1]);
+  release='a';
   await run('pnpm',['exec','playwright','test','--config','tests/ui/playwright.config.js'],{BASE_URL:origin});
- }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
+ }finally{await browser.close();files.closeAllConnections();await new Promise(resolve=>files.close(resolve));await new Promise(resolve=>server.close(resolve));}
 }

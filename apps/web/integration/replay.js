@@ -1,8 +1,8 @@
 import {sin,cos,cube} from '../js/sim/math.js';
 import {compact} from './homes.js';
 import {encodeName,decodeName,legacyName} from './names.js';
-import {Sim, TYPE_RULES} from '../js/sim/index.js';
-import {canonicalBytes,PROTOTYPE_KERNEL} from '@little-galaxy/shared';
+import {Sim, TYPE_RULES, NURSERY_ID} from '../js/sim/index.js';
+import {canonicalBytes,PROTOTYPE_KERNEL,SUPERSEDED_KERNELS} from '@little-galaxy/shared';
 export const KERNEL = PROTOTYPE_KERNEL;
 const COMMON = {size:'size',pal:'palette'};
 const FIELDS = {
@@ -51,7 +51,9 @@ function legacyState(row,epoch){
 }
 export class Replay {
   constructor({galaxy,genesis=[],actions=[],checkpoint=null,trusted=false}){
-    if(galaxy.kernel !== KERNEL) throw new Error('Unsupported simulation kernel');
+    // A galaxy recorded on an earlier live kernel is re-simulated from its log; its stored states are not used.
+    if(galaxy.kernel !== KERNEL && !SUPERSEDED_KERNELS.includes(galaxy.kernel)) throw new Error('Unsupported simulation kernel');
+    if(checkpoint && galaxy.kernel !== KERNEL) throw new Error('Superseded kernels replay from their log');
     if(checkpoint && !trusted) throw new Error('Checkpoint must be verified');
     this.galaxy=clone(galaxy);this.genesis=clone(genesis);this.checkpoint=checkpoint;this.actions=[];this.skipped=new Set();
     this.reset();this.accept(actions);
@@ -78,7 +80,8 @@ export class Replay {
   }
   // A coherent copy of the replay about once a second (the last 64), so a late action re-simulates seconds, not the whole log.
   mark(){
-    this.marks.push({steps:this.sim.steps,sim:clone(this.sim.snapshot()),entries:[...this.entries.values()].map(clone),ids:[...this.ids],homes:[...this.homes],sequence:this.sequence,cursor:this.cursor});
+    this.adoptNurseries();
+    this.marks.push({steps:this.sim.steps,sim:clone(this.sim.snapshot()),entries:this.orderedEntries(),ids:[...this.ids],homes:this.orderedHomes(),sequence:this.sequence,cursor:this.cursor});
     if(this.marks.length>64)this.marks.shift();
     this.nextMark=this.sim.steps+120;
   }
@@ -101,12 +104,12 @@ export class Replay {
     const system=this.sim.systems.find(s=>s.prim.includes(primary));
     return system||{p:[0,0,0],v:[0,0,0]};
   }
-  add(logical,kind,coords,design,owner,label,home,born,name){
+  add(logical,kind,coords,design,owner,label,home,born,name,parent){
     const id=this.sim.nextId;
     this.ids.set(logical,id);
     this.entries.set(id,{id,logical,design,name:name||`${kind} · ${logical.slice(0,8)}`,born,owner,home,
       maker:{name:label === 'Anonymous' ? '' : label,anon:!label || label === 'Anonymous'}});
-    const body=this.sim.add({id,type:kind,p:coords.p,v:coords.v,owner},{launch:true});
+    const body=this.sim.add({id,type:kind,p:coords.p,v:coords.v,owner,parent:this.ids.get(parent)},{launch:true});
     if(TYPE_RULES[kind].primary) this.homes.set(String(body.id),home);
     return body;
   }
@@ -135,7 +138,7 @@ export class Replay {
     if(i.type==='launch'){
       this.ensureHome(i.system,i.kind);
       const host=this.anchor(i.system,i.design.colour),p=vector(i.origin),v=vector(i.velocity);
-      this.add(i.id,i.kind,{p:p.map((x,k)=>x+host.p[k]),v:v.map((x,k)=>x+host.v[k])},decodeDesign(i.kind,i.seed,i.design),a.memberId,a.displayName,i.system,a.acceptedAt,decodeName(i.design.glow));
+      this.add(i.id,i.kind,{p:p.map((x,k)=>x+host.p[k]),v:v.map((x,k)=>x+host.v[k])},decodeDesign(i.kind,i.seed,i.design),a.memberId,a.displayName,i.system,a.acceptedAt,decodeName(i.design.glow),i.parent);
     }
     else {
       const id=this.ids.get(i.bodyId),e=this.entries.get(id),b=this.sim.byId(id);
@@ -164,11 +167,27 @@ export class Replay {
     }
     return this.sim.steps>=target;
   }
+  // A nursery star is born in the simulation, not launched: its look and name follow from its id.
+  adoptNurseries(){
+    for(const b of this.sim.bodies){
+      if(!b.nursery || this.entries.has(b.id))continue;
+      const n=b.id-NURSERY_ID,mix=k=>((Math.imul(n+1,0x9e3779b1)^Math.imul(k+1,0x85ebca6b))>>>0)%1000/1000;
+      this.entries.set(b.id,{id:b.id,logical:`nursery:${n}`,design:{type:'star',seed:b.id,size:.3+mix(1)*.4,pal:0,temp:.1+mix(2)*.75,corona:.4+mix(3)*.4},
+        name:'',nursery:n+1,born:this.galaxy.epoch+Math.floor(b.bornStep/120*1000),owner:'',home:'0',maker:{name:'',anon:false}});
+      this.homes.set(String(b.id),'0');
+    }
+  }
   systemHome(id){
     const primary=String(id).split('+')[0];return this.homes.get(primary)||'0';
   }
   state(){
+    this.adoptNurseries();
     return {kernel:KERNEL,galaxyId:this.galaxy.id,generation:this.galaxy.generation,sequence:this.sequence,
-      sim:this.sim.snapshot(),entries:[...this.entries.values()].map(clone),ids:[...this.ids],homes:[...this.homes]};
+      sim:this.sim.snapshot(),entries:this.orderedEntries(),ids:[...this.ids],homes:this.orderedHomes()};
+  }
+  // Nursery stars join between launches, whenever a state is next taken: serialize in id order, so a replay that was
+  // asked for its state more often (the worker) writes the same state as one that was not.
+  orderedEntries(){return [...this.entries.values()].sort((a,b)=>a.id-b.id).map(clone);}
+  orderedHomes(){return [...this.homes].sort((a,b)=>Number(a[0])-Number(b[0]));
   }
 }

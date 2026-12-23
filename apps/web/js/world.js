@@ -1,7 +1,7 @@
 // world.js — un solo mundo 3D: la galaxia, el banco del taller y la plataforma de lanzamiento
 // viven en la misma escena. Pasar de una pantalla a otra es mover la cámara, nunca cortar.
 import * as THREE from 'three';
-import {LAYER, planGalaxy, placeGalaxy, systemScales, anchorAt, galaxyRadius, mapLocal, unmapLocal, frozenOrbit, armAngle, patternAngle} from '../integration/galactic-layer.js';
+import {LAYER, planGalaxy, physicalHosts, placeGalaxy, systemScales, anchorAt, galaxyRadius, mapLocal, unmapLocal, frozenOrbit, laneOffset, armAngle, patternAngle} from '../integration/galactic-layer.js';
 import {restoreCoordinates} from '../integration/replay-coordinates.js';
 import {Sim, predict, elements, propagate} from './sim/index.js';
 import {Body, GALAXY_SCALE, TYPE_INFO, glowTex, raysTex, sprite, NOISE, mulberry} from './bodies.js';
@@ -23,12 +23,20 @@ const MAX_BODIES = 128;      // entradas a la vez (estelas y mallas); la simulac
 const BRASA = new THREE.Color('#ff8a5b'), LAVANDA = new THREE.Color('#a99bff'), CELESTE = new THREE.Color('#56ccf2'), CREMA = new THREE.Color('#fff1de'), MENTA = new THREE.Color('#7fe0c4');
 const PAD_SCALE = 1.05;       // en la plataforma tu astro se ve más grande; al volar se encoge a la escala de la galaxia
 const TOY_MAX = 12;           // juguetes (lanzar por lanzar) vivos a la vez
-// Sizes by type in the galaxy: a visual hierarchy, not real scale (black hole > star > giant > planet > moon > asteroid;
-// a nebula is the widest and faint). Multiplies GALAXY_SCALE. FLOOR: the smallest drawn radius in CSS pixels, so a
-// body seen from across the galaxy stays a readable finding-chart symbol of its kind.
-const TYPE_SCALE = {blackhole:1.6, star:1.35, binary:1.3, pulsar:1.15, giant:0.95, planet:0.72, moon:0.5, asteroid:0.42, comet:0.6, nebula:4.2};
-const TYPE_FLOOR = {blackhole:12, star:9.5, binary:9.5, pulsar:6, giant:6.4, planet:5, moon:4.6, asteroid:4.3, comet:5, nebula:16};
-const FIRE_FLOOR = 10.5;
+// Sizes by type in the galaxy, in proportion to the simulation's radii as a system is drawn (about 0.56 drawn units per
+// simulated unit): the fire's core about 0.7, a star 0.4-0.75, a black hole with its disc about 0.9, a giant about 0.4,
+// a planet 0.15-0.3, a moon or an asteroid about 0.1, so every orbit (lanes from 2.2 units) lies well outside its star.
+// Multiplies GALAXY_SCALE and the design's own size. FLOOR: the smallest drawn radius in CSS pixels, so a body seen from
+// across the galaxy stays a readable finding-chart symbol of its kind.
+const TYPE_SCALE = {blackhole:0.95, star:0.75, binary:0.7, pulsar:0.7, giant:0.42, planet:0.36, moon:0.26, asteroid:0.22, comet:0.3, nebula:4.2};
+// Smallest drawn radius in CSS pixels, only so a body never vanishes below a pixel. Bodies keep their true size: a floor
+// that grew them as the camera moved away drew planets inside their stars from afar (operator, 2026-12-21).
+const TYPE_FLOOR = {blackhole:2.2, star:2, binary:2, pulsar:1.8, giant:1.4, planet:1.2, moon:1, asteroid:1, comet:1.2, nebula:6};
+const FIRE_FLOOR = 2.4;
+const HOME_FILL = {portrait:0.58, landscape:0.7}; // fraction of the conservative disc-fit distance the resting view keeps
+const HOME_NEAR = 2.1;       // the resting view stays this many galaxy radii away: closer, perspective swells the near rim
+const RIM_LIFT = 0.35;       // share of the rim-centring lift kept: the core stays near the middle of the free band
+const FIRE_CORE = 0.56;       // the fire's core (radius 1.25 at scale 1) drawn at the simulation's proportion
 const LIVE_K = LAYER.systemRadius/LAYER.liveRadius;
 const SEC = 1/120;            // one simulation tick in seconds (both kernels)
 
@@ -37,7 +45,7 @@ const ease = t => t*t*t*(t*(t*6 - 15) + 10);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const angDiff = (a, b) => { let d = (b - a) % TAU; if(d > Math.PI) d -= TAU; if(d < -Math.PI) d += TAU; return d; };
 
-const skyFaces=['px','nx','py','ny','pz','nz'].map(face=>new URL(`../src/assets/sky/${face}.png`,import.meta.url).href);
+const skyFaces=['px','nx','py','ny','pz','nz'].map(face=>new URL(`../src/assets/sky/${face}.webp`,import.meta.url).href);
 let skyAssets;
 export function preloadSky(){
   return skyAssets??=new THREE.CubeTextureLoader().loadAsync(skyFaces).then(texture=>{
@@ -631,11 +639,16 @@ export function createWorld(canvas, opts = {}){
     const elHome = portrait ? 0.95 : 0.7;
     const benchType = W.benchBody ? W.benchBody.d.type : 'planet';
     const bd = (TYPE_INFO[benchType] || TYPE_INFO.planet).bench * (portrait ? 1.85 : 1.4);
-    const R = W.galR;
-    // The whole galaxy fits the free band, its near and far rims at equal margins from the band's edges.
+    // The bodies fit the free band: the outermost system and its orbits (galR keeps 1.6 system radii of margin, the
+    // dust arms reach beyond it), so the arms spill past the screen's edges behind them (operator, 2026-12-21:
+    // "el zoom out sigue siendo muy grande que no se ve mucho")
+    const R = W.galR - LAYER.systemRadius*0.6;
     const bandH = Math.max(0.35, W.band.bottom - W.band.top);
-    const dist = fitDisc(R, elHome, bandH);
-    const home = {target:new THREE.Vector3(0, 0, 0), az:0.42, el:elHome, dist, shift:{x:0, y:bandShift() + rimShift(R, elHome, dist)}};
+    // the disc fit is conservative (every rim point at its widest, plus margins); the bodies sit inside it, so the resting
+    // view comes closer and the galaxy fills its band (operator, 2026-12-21: the whole galaxy was drawn too far away)
+    // operator, 2026-12-21: the title screen showed the galaxy close, swollen and pushed to the top ("un angulo raro")
+    const dist = Math.max(fitDisc(R, elHome, bandH)*HOME_FILL[portrait ? 'portrait' : 'landscape'], R*HOME_NEAR);
+    const home = {target:new THREE.Vector3(0, 0, 0), az:0.42, el:elHome, dist, shift:{x:0, y:bandShift() + rimShift(R, elHome, dist)*RIM_LIFT}};
     W.homeDist = home.dist; rig.lim.dMax = Math.max(rig.lim.dMax, home.dist*1.6);
     return {
       home,
@@ -686,15 +699,18 @@ export function createWorld(canvas, opts = {}){
     rig.shift = {...v.shift}; rig.shiftGoal = {...v.shift}; rig.flight = null; rig.track = v.track ?? null;
   }
   const _cam = new THREE.Vector3(), _kp = new THREE.Vector3();
+  // what the camera rode with is not in this sky (a timelapse sought back before it): show the whole galaxy, not empty space
+  function viewLost(){ if(W.replay && W.mode === 'home'){ recenter(); emit('view-lost'); } }
   function updateRig(dt){
     rig.idle += dt;
+    if(rig.follow && W.replay && !W.entries.some(e => e.body === rig.follow)){ rig.follow = null; viewLost(); }
     // riding with a system: its anchor moves around the core, the view moves with it
     if(rig.track !== null && rig.track !== undefined && !rig.follow){
       if(plan.byId.has(rig.track)){
         _kp.copy(rig.goal.target); anchorDisplay(rig.track, rig.goal.target);
         if(rig.flight) rig.flight.to.target.copy(rig.goal.target);
         else rig.target.add(_kp.subVectors(rig.goal.target, _kp));   // carried along, not chasing
-      } else rig.track = null;
+      } else { rig.track = null; viewLost(); }
     }
     if(rig.flight){
       const f = rig.flight; f.t += dt;
@@ -898,16 +914,40 @@ export function createWorld(canvas, opts = {}){
     anchorAt(a, galT, _ga); return out.set(_ga[0], _ga[1], _ga[2]);
   }
   const scaleOf = id => scales.get(id) ?? LIVE_K;
-  function replan(){
+  // a body whose system changed travels from where it was shown to its place in the new system: it eases out and in
+  // along a low arc over about two and a half seconds, so the move reads as a journey, never as a jump
+  const GLIDE_S = 2.4;
+  function placeDrawn(e, q, dt){
+    const r = e.body.root.position;
+    if(e.reanchored){ e.reanchored = false; const g = [r.x - q[0], r.y - q[1], r.z - q[2]]; e.glide = {g, t:0, lift:Math.min(4, Math.hypot(...g)*0.15)}; }
+    const m = e.glide;
+    if(!m){ r.set(q[0], q[1], q[2]); return; }
+    m.t += dt;
+    const u = Math.min(1, m.t/GLIDE_S), f = 1 - u*u*(3 - 2*u), lift = Math.sin(Math.PI*u)*m.lift;
+    r.set(q[0] + m.g[0]*f, q[1] + m.g[1]*f + lift, q[2] + m.g[2]*f);
+    if(u >= 1) e.glide = null;
+  }
+  // Small bodies are drawn in the system the simulation holds them in (physicalHosts; launchedFrom remembers the
+  // system a young body left). A jump (a timelapse seek) moves them at once instead of gliding and starts afresh.
+  const launchedFrom = new Map(), stickyHosts = new Map(), laneSlots = new Map();
+  function replan(glide = true){
     const homes = W.sharedHomes || new Map();
     const meta = new Map(W.entries.filter(e => !e.toy).map(e => [e.id, {home:e.home}]));
-    plan = planGalaxy(sim.bodies.filter(b => !b.toy), meta, homes);
+    if(!glide){ launchedFrom.clear(); stickyHosts.clear(); laneSlots.clear(); }
+    const hosts = physicalHosts(sim, {previous:launchedFrom, sticky:opts.lanes ? stickyHosts : null});
+    plan = planGalaxy(sim.bodies.filter(b => !b.toy), meta, homes, hosts, {lanes:!!opts.lanes, slots:laneSlots});
     scalesGoal = systemScales(plan, sim.bodies.filter(b => !b.toy), sim.t, SEC);
     for(const [id, k] of scalesGoal) if(!scales.has(id)) scales.set(id, k);
     for(const id of [...scales.keys()]) if(!scalesGoal.has(id)) scales.delete(id);
     for(const e of W.entries){
       const id = e.toy ? undefined : plan.anchorOf.get(e.id);
-      if(id !== e.anchorId){ e.anchorId = id; if(e.trail.n) orbitTrail(e); }
+      if(!glide) e.glide = null;
+      // a drawn orbit that changes (a recorded sky's membership changed) glides too, and its trail is redrawn
+      const lane = plan.lanes?.get(e.id), laneKey = lane ? `${lane.radius}:${lane.planet ?? ''}` : '';
+      if(id !== e.anchorId || laneKey !== e.laneKey){
+        e.reanchored = glide && !RM && e.anchorId !== undefined && e.anchorId !== null && id !== undefined && id !== null;
+        e.anchorId = id; e.laneKey = laneKey; if(e.trail.n) orbitTrail(e);
+      }
     }
     if(launchFrame.anchor !== null && !plan.byId.has(launchFrame.anchor)) launchFrame.anchor = plan.fireId;
   }
@@ -937,7 +977,7 @@ export function createWorld(canvas, opts = {}){
     return plan.anchors.map(a => {
       const e = W.entries.find(x => x.id === a.id);
       let members = 0; for(const [id, anchor] of plan.anchorOf) if(anchor === a.id && id !== a.id && W.entries.some(x => x.id === id && !x.toy)) members++;
-      return {id:a.id, p:anchorDisplay(a.id, new THREE.Vector3()).toArray(), members, fire:a.kind === 'fogon', names:e ? [e.name] : [], kinds:[a.kind]};
+      return {id:a.id, p:anchorDisplay(a.id, new THREE.Vector3()).toArray(), members, fire:a.kind === 'fogon', names:e ? [e.name] : [], nursery:!!e?.nursery, kinds:[a.kind]};
     });
   }
   function flyToSystem(id){
@@ -988,10 +1028,12 @@ export function createWorld(canvas, opts = {}){
   function skyTick(dtRaw){
     if(W.replay){
       const {tick, speed} = replay(), rate = speed*SKY_HZ;
-      // a quarter second of playback behind the clock, never past the newest frame
-      const want = Math.min(skyState.k, speed > 0 ? tick - rate*0.25 : skyState.k);
+      // a quarter second of playback behind the clock, never past the newest frame; stepping through recorded moments,
+      // the clock itself (drawn orbits follow it; the state changes once a simulated minute)
+      const cap = W.momentPlayback && speed > 0 ? Infinity : skyState.k;
+      const want = Math.min(cap, speed > 0 ? tick - (W.momentPlayback ? 0 : rate*0.25) : skyState.k);
       if(skyState.r === null || want - skyState.r > Math.max(SKY_JUMP, rate) || skyState.r - want > Math.max(SKY_JUMP, rate*0.5)) skyState.r = want;
-      else skyState.r = Math.min(skyState.k, skyState.r + dtRaw*rate + (want - skyState.r)*(speed > 0 ? 0.05 : 0.2));
+      else skyState.r = Math.min(cap, skyState.r + dtRaw*rate + (want - skyState.r)*(speed > 0 ? 0.05 : 0.2));
       return;
     }
     const want = skyClock() - SKY_DELAY;
@@ -1049,6 +1091,10 @@ export function createWorld(canvas, opts = {}){
       for(let i = 0; i < n; i++){ anchorAt(a, galT - (n - 1 - i)*step, _ga); tr.buf[i*3] = _ga[0]; tr.buf[i*3+1] = _ga[1]; tr.buf[i*3+2] = _ga[2]; }
       tr.head = n % TRAIL_K; tr.n = n; return;
     }
+    if(plan.lanes?.has(e.id)){
+      for(let i = 0; i < n; i++){ laneOffset(plan, e.id, galT - (n - 1 - i)*step, _ga); tr.buf[i*3] = _ga[0]; tr.buf[i*3+1] = _ga[1]; tr.buf[i*3+2] = _ga[2]; }
+      tr.head = n % TRAIL_K; tr.n = n; return;
+    }
     const host = sim.byId(id); if(!host) return;
     const k = scaleOf(id), mu = 15*(host.m ?? 1);
     const r0 = [sb.p[0] - host.p[0], sb.p[1] - host.p[1], sb.p[2] - host.p[2]], v0 = [sb.v[0] - host.v[0], sb.v[1] - host.v[1], sb.v[2] - host.v[2]];
@@ -1070,6 +1116,28 @@ export function createWorld(canvas, opts = {}){
       trailTimer=trailQueue.size?setTimeout(buildTrail,0):0;
     },0);
   }
+  // A new body is marked where it appears: a ring on screen that reads at any zoom, a burst of sparks, a brighter glow and
+  // its name shown strongly for a few seconds (operator, 2026-12-21: creations must stand out in the timelapse).
+  const arrivals = [], pings = [], PING_S = 2.6;
+  const pingLayer = document.createElement('div'); pingLayer.className = 'ping-layer'; pingLayer.setAttribute('aria-hidden', 'true');
+  canvas.parentElement?.append(pingLayer);
+  const PING_COLOR = {star:'#fff1de', pulsar:'#bde7f7', blackhole:'#ffb48c', nebula:'#a99bff', moon:'#d9dde8', asteroid:'#d9c3a5', comet:'#7fe0c4'};
+  function announce(e){
+    if(e.mine && !W.replay) return;   // your own launch has its own landing
+    const color = PING_COLOR[e.design.type] ?? '#ff8a5b';
+    sparks(e.body.root.position, color, 30, 1.8);
+    e.body.pulseGlow?.(1); e.hotUntil = W.t + 5;
+    if(!RM){ const el = document.createElement('span'); el.className = 'ping'; el.style.setProperty('--ping', color); pingLayer.append(el); pings.push({e, el, t:0}); }
+    emit('arrive', e);
+  }
+  function updatePings(dt){
+    for(let i = pings.length - 1; i >= 0; i--){
+      const p = pings[i]; p.t += dt;
+      const pr = project(p.e.body.root.position);
+      if(p.t > PING_S || !W.entries.includes(p.e)){ p.el.remove(); pings.splice(i, 1); continue; }
+      p.el.style.transform = `translate(${pr.x}px, ${pr.y}px)`; p.el.hidden = pr.behind;
+    }
+  }
   function applySharedState(state, norm, owner){
     let materialsChanged=false;
     const ids = new Set(state.entries.map(e=>e.id));
@@ -1079,16 +1147,19 @@ export function createWorld(canvas, opts = {}){
     for(const m of state.entries){
       let e = W.entries.find(e=>!e.toy && e.id===m.id);
       const design = norm(m.design);
-      if(!e){ materialsChanged=true; e = makeEntry(sim.byId(m.id), {...m, design, mine:m.owner===owner}); }
+      if(!e){ materialsChanged=true; e = makeEntry(sim.byId(m.id), {...m, design, mine:m.owner===owner}); if(skyState.k >= 0) arrivals.push(e); }
       else {
         e.sb = sim.byId(m.id);
         if(JSON.stringify(e.design)!==JSON.stringify(design)){ materialsChanged=true;e.body.setDesign(design); e.design=design; }
       }
-      e.logical=m.logical; e.home=m.home;e.owner=m.owner;e.mine=m.owner===owner;
+      e.logical=m.logical; e.home=m.home; e.nursery=m.nursery;e.owner=m.owner;e.mine=m.owner===owner;
     }
     const firstSky = skyState.k < 0;
     const jump=noteSkyState(state.sim.steps);
-    replan();
+    // a body that joins while the sky plays forward is announced; a seek or the first frame only shows what is there
+    if(!jump && !firstSky) for(const e of arrivals) if(!e.nursery || W.replay) announce(e);
+    arrivals.length = 0;
+    replan(!jump);
     if(firstSky){ W.galR = galaxyRadius(plan); placeAll(); }
     if(jump) for(const e of W.entries) if(!e.toy)queueTrail(e);
     if(firstSky && W.mode === 'home' && !rig.follow) opening();
@@ -1172,6 +1243,8 @@ export function createWorld(canvas, opts = {}){
     const writeColours=colourKey!==trailColourKey;trailColourKey=colourKey;
     let o = 0, oc = 0;
     for(const e of W.entries){
+      // a shared galaxy may hold more bodies than the trail buffer (2,048 by its rules): the rest go without a trail
+      if(o > trailPos.length - TRAIL_K*6) break;
       const tr = e.trail; if(tr.n < 2) continue;
       const mine = e.mine;
       const isComet = e.sb.comet;
@@ -1708,7 +1781,7 @@ export function createWorld(canvas, opts = {}){
     if(mode !== 'launch'){ aimCancel(); }
     rig.idle = 0;
   }
-  function recenter(){ homeAuto=true;followSys = null; flyTo(views().home, 1.4); }
+  function recenter(){ homeAuto=true;followSys = null; bandAge = 1; readBand(0); flyTo(views().home, 1.4); }
   pad.scale.setScalar(0.7);
   // volver a la galaxia después de lanzar: sin vuelo de cámara, solo seguir al astro
   function homeFocus(e){
@@ -1724,6 +1797,7 @@ export function createWorld(canvas, opts = {}){
   /* ================================================================ bucle */
   const ctxBody = {dt:0, light:new THREE.Vector3(), sun:SUN, mode:'galaxy', rm:RM, aurora:0, px:1};
   let frames = 0, slowAcc = 0, slowN = 0;
+  let leanDt = 0;
   function frame(dtRaw){
 
     document.body.dataset.benchState=W.benchState;
@@ -1737,8 +1811,12 @@ export function createWorld(canvas, opts = {}){
     const firePlace = plan.fireId !== null && drawn.get(plan.fireId);
     if(firePlace) SUN.set(firePlace[0], firePlace[1], firePlace[2]); else SUN.set(0, 0, 0);
     fire.position.copy(SUN); W.embers.position.copy(SUN); W.aurora.position.copy(SUN);
-    W.dust.material.uniforms.uPattern.value = patternAngle(galT);
-    sampleTrails(dt);
+    // wrapped to one turn: the shader's single precision cannot hold millions of seconds of angle, and the dust jumped
+    W.dust.material.uniforms.uPattern.value = patternAngle(galT) % (2*Math.PI);
+    // a phone that still struggles at the lowest resolution (see the budget below) redraws the trails every third frame
+    // and leaves out what cannot be seen on a body a few pixels wide
+    const lean = W.lean, leanTurn = lean && frames % 3 !== 0; leanDt += dt;
+    if(!leanTurn) sampleTrails(leanDt);
     // aurora
     let aurAmp = 0;
     if(aurora){
@@ -1756,7 +1834,7 @@ export function createWorld(canvas, opts = {}){
     anchorDisplay(launchFrame.anchor ?? plan.fireId, _ad);
     for(const e of W.entries){
       if(e.toy){ mapLocal(e.sb.p, frameK(), _lo); e.body.root.position.set(_ad.x + _lo[0], _ad.y + _lo[1], _ad.z + _lo[2]); }
-      else { const q = drawn.get(e.id); if(q) e.body.root.position.set(q[0], q[1], q[2]); }
+      else { const q = drawn.get(e.id); if(q) placeDrawn(e, q, dt); }
       // recién lanzado: se encoge despacio de la escala de la plataforma a la de la galaxia
       if(Math.abs(e.scaleBase - e.scaleGoal) > 1e-3) e.scaleBase += (e.scaleGoal - e.scaleBase)*(1 - Math.exp(-dt*1.1));
       floorScale(e, symbols, tanH);
@@ -1765,7 +1843,11 @@ export function createWorld(canvas, opts = {}){
         if(e.dieAt && W.t > e.dieAt) retire(e);
         if(e.dying && (e.dying += dt) > 1.3) (dead ||= []).push(e);
       }
-      e.body.update(ctxBody);
+      const small = lean && !e.toy && pxRadius(e.body.root.position, e.body.visR) < 3;
+      if(small && leanTurn && e.leanSeen) continue;
+      if(small) ctxBody.dt = leanDt;
+      e.body.update(ctxBody); ctxBody.dt = dt; e.leanSeen = small;
+      e.body.setDetail(!small);
     }
     if(dead) dead.forEach(removeEntry);
     // tu astro en el banco / plataforma
@@ -1831,13 +1913,14 @@ export function createWorld(canvas, opts = {}){
     const flick = RM ? 0 : (Math.sin(W.t*2.3)*0.5 + Math.sin(W.t*5.1 + 1)*0.3)*0.03;
     const k = clamp(f.sq.x, -0.4, 0.5);
     // the founding star keeps a readable symbol from across the galaxy too
-    const fk = Math.max(1, FIRE_FLOOR*2*camera.position.distanceTo(SUN)*tanH/W.vh/1.25);
+    const fk = Math.max(FIRE_CORE, FIRE_FLOOR*2*camera.position.distanceTo(SUN)*tanH/W.vh/1.25);
     f.core.scale.set((1 - k*0.4 + flick)*fk, (1 + k + flick)*fk, (1 - k*0.4 + flick)*fk);
     f.g1.material.opacity = 0.85 + flick*3;
-    // its glow and rays keep their proportion to the core, so from afar it still reads as the brightest star
-    const gk = Math.max(1, fk*0.7);
-    f.g1.scale.setScalar(8.5*gk*(1 + k*0.5 + flick));
-    f.g2.scale.setScalar(17*Math.max(1, fk*0.5)); f.g3.scale.setScalar(26*Math.max(1, fk*0.4)); f.rays.scale.setScalar(13*gk);
+    // its glow and rays keep their proportion to the core, so from afar it still reads as the brightest star; close
+    // up the bright glow stays inside the innermost orbit (2.2 units)
+    const gk = Math.max(FIRE_CORE, fk*0.7);
+    f.g1.scale.setScalar(6.4*gk*(1 + k*0.5 + flick));
+    f.g2.scale.setScalar(12.5*Math.max(FIRE_CORE, fk*0.5)); f.g3.scale.setScalar(19*Math.max(FIRE_CORE, fk*0.4)); f.rays.scale.setScalar(9.5*gk);
     if(!RM) f.rays.material.rotation += dt*0.03;
     // chispas
     let anyB = false;
@@ -1851,7 +1934,8 @@ export function createWorld(canvas, opts = {}){
     burstPts.visible = anyB;
     if(anyB){ burstGeo.attributes.position.needsUpdate = true; burstGeo.attributes.aLife.needsUpdate = true; burstGeo.attributes.aCol.needsUpdate = true; }
 
-    writeTrails();
+    if(!leanTurn){ writeTrails(); leanDt = 0; }
+    updatePings(dtRaw);
     readBand(dtRaw);
     updateRig(dt);
     // the readable size depends on the camera this frame is drawn from, so it is set again once the camera has moved
@@ -1866,7 +1950,10 @@ export function createWorld(canvas, opts = {}){
     if(dtRaw > 0 && !document.hidden){ slowAcc += dtRaw; slowN++; }
     if(slowN >= 90){
       const avg = slowAcc/slowN; slowAcc = 0; slowN = 0;
-      if(avg > 0.026 && dprCap > 1 && quality === 'auto'){ dprCap = Math.max(1, dprCap - .25); resize(); }
+      if(avg > 0.026 && quality === 'auto'){
+        if(dprCap > 1){ dprCap = Math.max(1, dprCap - .25); resize(); }
+        else W.lean = true;
+      }
     }
     W.fps += ((dtRaw > 0 ? 1/dtRaw : 60) - W.fps)*0.05;
     emit('frame', dt);
@@ -1889,6 +1976,7 @@ export function createWorld(canvas, opts = {}){
     quality = q === 'low' || q === 'high' ? q : 'auto';
     const dpr = window.devicePixelRatio || 1;
     dprCap=Math.min(dpr,quality==='low'?1:pixelCap);
+    W.lean = quality === 'low';
     resize();
   }
 
@@ -1911,13 +1999,14 @@ export function createWorld(canvas, opts = {}){
       it.id = e.id;
       it.text = m && m.name ? m.name : '';
       it.anon = !m || !!m.anon || !m.name;
+      it.nursery = !!e.nursery;
       it.x = pr.x; it.y = pr.y;
       it.depth = clamp((dist - 4)/(rig.lim.dMax*1.4), 0, 1);
       it.radius = dist > near ? pxRadius(pos, e.body.visR) : 0;
       it.onScreen = dist > near && !pr.behind && pr.x > -40 && pr.x < W.vw + 40 && pr.y > -40 && pr.y < W.vh + 40;
       it.mine = !!e.mine;
       it.focus = focused === e;
-      it.hover = false;
+      it.hover = W.t < (e.hotUntil ?? 0);
       it.kind = e.design.type;
       out.push(it);
     }
@@ -1937,6 +2026,7 @@ export function createWorld(canvas, opts = {}){
     // where each body is drawn (CSS pixels) and the free band it is framed in (fractions of the canvas height)
     discBoxes: () => W.entries.filter(e => !e.toy).map(e => { const p = project(e.body.root.position); return {x:p.x, y:p.y, r:pxRadius(e.body.root.position, e.body.visR)}; }),
     freeBand: () => ({...W.band, vh:W.vh}),
+    cameraState:()=>({az:rig.az,el:rig.el,dist:rig.dist,goal:{az:rig.goal.az,el:rig.goal.el,dist:rig.goal.dist},shift:{...rig.shift},band:{...W.band},mode:W.mode,homeAuto,home:views().home.dist}),
     applySharedState, completeSharedLaunch, failSharedLaunch,
     addEntry, removeEntry, orbitOf, systemsInfo, flyToSystem, serialize, loadGalaxy, setBenchDesign, moveBenchToPad, moveBenchBack, startAurora, sparks, warm,
     enterToss, exitToss, loadToy,

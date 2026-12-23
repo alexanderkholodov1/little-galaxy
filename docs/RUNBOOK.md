@@ -397,11 +397,9 @@ See [live-sky.md](live-sky.md) for quota assumptions and failure boundaries.
 
 ### Release path: verified local acceptance and automatic production on merge
 
-Merge the reviewed milestone PR. A shipping push to main takes its version from the PR head
-branch's leading `v1.0.0-alpha.N[.M...]`, or the title if the branch has none. A free current request
-releases exactly that version; repeated milestone merges use the next free dotted child. Absent or
-older versions fall back below the newest active alpha tag. No package bump or manual tag is needed;
-the PR check shows a forecast and reason, and main reserves the final tag with collision retries.
+Merge the reviewed milestone PR. A shipping push to main releases the number the PR names: its
+title `vX.Y.Z: …`, else its branch's target `<origin>/toward-vX.Y.Z`. None, or one already released,
+fails; nothing invents a number. No package bump or manual tag is needed.
 Existing tags on the same commit resume the release instead of skipping it. Docs-only changes skip explicitly. See
 [automatic releases](automatic-releases.md) for inputs, forecasts and tag compatibility.
 External tag pushes must use the active alpha line, increase over earlier main releases and belong
@@ -657,9 +655,8 @@ provisioning and physical failover remain operator acceptance; migration is auto
 ## 12. Exact-tag release dispatch (chain b)
 
 A shipping merge creates an automatic exact-commit tag and calls `release.yml`; retries reuse
-that tag and resume the workflow. Tags remain immutable. The guard requires a numeric
-`v1.0.0-alpha.N[.M...]` tag on main's first-parent history, increasing over earlier main releases. Numeric dotted alpha/beta
-levels are also valid tag syntax; the receiver regex is documented in
+that tag and resume the workflow. Tags remain immutable. The guard requires a release-line
+tag (`vX.Y.Z`, `vX.Y.Z-beta.N[.M]`, or a historical alpha) on main's first-parent history, increasing over earlier main releases; the receiver regex is documented in
 [automatic releases](automatic-releases.md#portfolio-receiver-pattern). All checkout/build/deploy
 jobs use the verified commit, including reusable calls whose event ref is main. `RELEASE_TAG`
 stamps Vite runtime constants and `version.json`; package.json does not allocate releases.
@@ -688,6 +685,17 @@ An incomplete or mismatched existing release fails loudly for review.
 
 The portfolio receiver and its production policy remain separately owned. This
 builder performed no GitHub dispatch, rule/index deployment or Hosting mutation.
+
+## 12b. The Open Galaxy across a kernel change
+
+After the Hosting deploy is verified live, the release's `open-sandbox` step runs
+`ensureOpenSandbox` with the admin credentials. When the Open Galaxy is recorded under a kernel
+listed in `SUPERSEDED_KERNELS`, it is migrated in place: the same id, generation and accepted
+log; `kernel` is set to `PROTOTYPE_KERNEL`; and `liveSnapshots/latest`, `checkpoints/latest` and
+`control/certified` are deleted, since they hold states of the old kernel. Clients re-derive the
+state from the log; until then they show the bundled opening (`recorded/opening/<id>.json`), which
+`pnpm prepare:records` computes with the new kernel from the public log and which accepts the
+galaxy under either kernel. Frozen galaxies (the fair) keep their own kernel and are never touched.
 
 ## 13. Alpha.2 B1 galaxies and admission
 

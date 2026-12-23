@@ -16,7 +16,9 @@ import {verifyLiveSnapshot} from './live-snapshot.js';
 export async function openSession({readOnly=false,admin=false,history=false,galaxyId=null,onManifest=()=>{}}={}){
   if(!firestore||!auth)throw new Error(say('session.disconnected'));
   const authentication=auth.authStateReady().then(async()=>{
-    if(!readOnly&&!admin)await startAnonymousSession();
+    // Looking needs no account: a refused sign-up (Google limits them per address, and a campus shares one) still opens
+    // the sky, and the first launch, name or player recovery tries again.
+    if(!readOnly&&!admin)await startAnonymousSession().catch(error=>console.warn('Opened without an account.',error));
     if(admin&&!auth.currentUser)throw new Error(say('session.signin'));
   });
   const clock=new ServerClock();
@@ -37,19 +39,20 @@ export async function openSession({readOnly=false,admin=false,history=false,gala
   const transport=publishedRecords(cached,{preload:Boolean(galaxyId)});
   const [,selection]=await Promise.all([authentication,selecting]);
   // Public viewers do not bootstrap private membership or create an Auth account.
-  const ownMember=`${root}/members/${auth.currentUser?.uid}`;let firstMember=!admin;
+  const uid=()=>auth.currentUser?.uid??'readonly',ownMember=()=>`${root}/members/${uid()}`;let firstMember=!admin;
   const driver=readOnly?{...transport,get:path=>path.includes('/members/')?Promise.resolve(null):transport.get(path)}:
-    {...transport,get(path){if(firstMember&&path===ownMember){firstMember=false;return Promise.resolve(null);}return transport.get(path);}};
-  const restorePlayer=readOnly||admin?null:()=>transport.get(ownMember);
+    {...transport,get(path){if(firstMember&&path===ownMember()){firstMember=false;return Promise.resolve(null);}return transport.get(path);}};
+  const signIn=async()=>{if(!readOnly&&!admin&&!auth.currentUser)await startAnonymousSession();};
+  const restorePlayer=readOnly||admin?null:async()=>{await signIn();return transport.get(ownMember());};
 
   // Existing galaxy membership is recovered by private Auth UID; only a new profile uses
   // this independent public seed. Never correlate new galaxies with a browser-global label.
   const memberId=crypto.randomUUID();
-  const store=createGalaxyStore(driver,{uid:auth.currentUser?.uid??'readonly',memberId,now:clock.now,admin,
+  const store=createGalaxyStore(driver,{get uid(){return uid();},memberId,now:clock.now,admin,
     // Admin certifications establish a trusted replay prefix. Client snapshots only accelerate
     // a provisional opening; their full log is independently verified after the first frame.
 
     verifyLiveSnapshot:history||admin?undefined:verifyLiveSnapshot,
     verifyCheckpoint:history?undefined:verifyCertified});
-  return {store,driver,clock,selection,memberId,restorePlayer};
+  return {store,driver,clock,selection,memberId,restorePlayer,signIn,signedIn:()=>Boolean(auth.currentUser)};
 }

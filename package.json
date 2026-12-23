@@ -19,6 +19,7 @@
     "demo:seed": "pnpm --filter @little-galaxy/stand exec tsx src/seed-demo.ts",
     "test:live-safety": "node scripts/test-live-safety.mjs",
     "test:ui": "node scripts/test-ui.mjs",
+    "test:devices": "node scripts/test-devices.mjs",
     "test:unit": "turbo run test --concurrency=2 && vitest run",
     "test:physics": "node tests/prototype/physics.mjs",
     "prepare:records": "node scripts/run-tsx.mjs scripts/prepare-records.mjs",

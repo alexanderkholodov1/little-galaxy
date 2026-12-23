@@ -28,7 +28,7 @@ export function galaxyVisits({store,replayMode,base=import.meta.env.BASE_URL}){
  }
  function backChip(id, href, label, aria){
   const a=document.createElement('a');a.className='pill glass sky-back';a.id=id;a.href=href;a.setAttribute('aria-label',aria);
-  a.innerHTML='<svg aria-hidden="true"><use href="#i-back"/></svg>';
+  a.innerHTML='<svg aria-hidden="true"><use href="#i-chevron-left"/></svg>';
   const span=document.createElement('span');span.textContent=label;a.append(span);return a;
  }
  function openRow(){
@@ -46,7 +46,12 @@ export function galaxyVisits({store,replayMode,base=import.meta.env.BASE_URL}){
     : backChip('backToSandbox',url(''),say('record.back.sandbox'),say('record.back.sandbox.aria'));
    const info=document.createElement('button');info.type='button';info.className='icon-btn glass';info.id='aboutRecordedGalaxy';info.setAttribute('aria-label',say('record.about'));
    info.innerHTML='<svg aria-hidden="true"><use href="#i-info"/></svg>';info.onclick=information;
-   nav.append(back,info);
+   // Zoomed onto a body or a system, the way back is to the whole galaxy, not out of it (operator, 2026-12-21).
+   // a round arrow only: it must not look like the exit chip it stands in for (operator, 2026-12-21)
+   const zoomBack=document.createElement('button');zoomBack.type='button';zoomBack.className='icon-btn glass';zoomBack.id='zoomBack';
+   zoomBack.innerHTML='<svg aria-hidden="true"><use href="#i-chevron-left"/></svg>';
+   zoomBack.setAttribute('aria-label',say('record.back.galaxy.aria'));zoomBack.onclick=()=>document.getElementById('btnRecenter')?.click();
+   nav.append(zoomBack,back,info);
    if(author)nav.append(author);
    const primary=document.createElement('a');primary.className=replayMode?'pill glass sky-primary':'cta sky-primary';
    if(replayMode){primary.id='backToSandbox';primary.href=url('');primary.textContent=say('record.back.sandbox');primary.setAttribute('aria-label',say('record.back.sandbox.aria'));}

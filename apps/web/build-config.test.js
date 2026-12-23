@@ -30,13 +30,14 @@ describe('version file used by the Vite plugin', () => {
     expect(() => createVersionFile({}, { RELEASE_TAG: 'main' }, vi.fn())).toThrow('Release tag');
     expect(() => createVersionFile({}, { RELEASE_TAG: 'v1.0.0-alpha.20' }, vi.fn())).toThrow('full commit SHA');
   });
-  it('uses the package version, CI commit and actual build time', () => {
+  it('names a build that is not a release by git describe, never by the package version', () => {
     vi.useFakeTimers().setSystemTime(new Date('2026-10-15T00:00:00Z'));
     const git = vi.fn();
-    expect(createVersionFile({ version: '1.2.3' }, { GITHUB_SHA: 'ci-sha' }, git)).toEqual({
-      version: '1.2.3', commit: 'ci-sha', builtAt: '2026-10-15T00:00:00.000Z',
+    expect(createVersionFile({ version: '1.2.3' }, { GITHUB_SHA: 'ci-sha' }, git, () => 'v1.1.0-21-g1a2b3c4\n')).toEqual({
+      version: '1.1.0-21-g1a2b3c4', commit: 'ci-sha', builtAt: '2026-10-15T00:00:00.000Z',
     });
     expect(git).not.toHaveBeenCalled();
+    expect(createVersionFile({ version: '1.2.3' }, {}, () => 'sha', () => { throw new Error('no tags'); }).version).toBe('unreleased');
   });
   it('reads git when CI metadata is absent and supports source archives', () => {
     expect(createVersionFile({ version: '0.2.0' }, {}, () => ' local-sha\n').commit).toBe('local-sha');
