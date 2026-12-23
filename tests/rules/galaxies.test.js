@@ -571,6 +571,16 @@ describe('remaining role, system and read boundaries', () => {
       }),
     );
   });
+  it('creates a galaxy when the keeper\'s clock runs ahead across a time slot', async () => {
+    // This clock is always at the start of the server's next two-second slot.
+    const now = () => (Math.floor(Date.now() / 2000) + 1) * 2000;
+    const keeper = createGalaxyStore(firestoreGalaxyDriver(context('operator', provider).firestore()), {
+      uid: 'operator', memberId: 'operator-label', now,
+    });
+    // Start as a slot begins, so the commit arrives within it however long the first connection takes.
+    await new Promise(resolve => setTimeout(resolve, 2050 - Date.now() % 2000));
+    await assertSucceeds(keeper.admin.create(initialGalaxy('ahead', 'operator', 'Ahead', now(), 'kernel-sha256')));
+  });
   it('lets only allowlisted keepers write administrative audit records, even for a galaxy they own', async () => {
     const google = { ...provider, email: 'stranger@example.com' };
     await seed('galaxies/owned', { ...galaxy, id: 'owned', owner: 'stranger' });

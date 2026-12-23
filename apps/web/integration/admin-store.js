@@ -79,6 +79,8 @@ export function createAdminStore(){
     async canCreate(){const account=await backend.driver.get(`galaxyAccounts/${auth.currentUser.uid}`);return (account?.ids.length??0)<3;},
     async getSelection(){return backend.selection;},
     async createGalaxy({name}){
+      // Reading it sets the shared clock again: the page may have opened on a slow answer, or slept since.
+      await backend.driver.get('config/live');
       const id='g-'+crypto.randomUUID();await backend.store.admin.create(initialGalaxy(id,auth.currentUser.uid,name,backend.clock.now(),KERNEL));clear();return id;
     },
     async certify(id){return await certify(id)?'status.verifiedSaved':'status.verifiedCurrent';},

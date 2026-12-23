@@ -15,7 +15,8 @@
   kernel and nicknames stay as they were.
 - The sky says when a day's visits are spent and offers to try again; the narrowest phones keep
   the way back clear of the other controls; the keeper's panel never shows a list from before
-  a change.
+  a change. Creating a galaxy is no longer refused
+  when the browser's clock runs slightly ahead of the server's.
 - The Open Galaxy opens at once: the build ships its state computed by the current kernel
   from the public log, which the client shows while the worker verifies it by a full
   replay.

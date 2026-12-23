@@ -1148,7 +1148,9 @@ export function createGalaxyStore(driver: GalaxyDriver, options: StoreOptions): 
           check(!old && (account?.ids.length ?? 0) < 3, 'Account galaxy limit');
           tx.set(accountPath, { ids: [...(account?.ids ?? []), g.id] });
           tx.set(base(g.id), g);
-          tx.set(`${base(g.id)}/control/head`, initialHead(g.epoch));
+          // The rules take the server's present two-second slot or the one before, never the next: count it as it is
+          // written, a second back, so a clock estimated slightly ahead is not refused.
+          tx.set(`${base(g.id)}/control/head`, initialHead(options.now() - 1000));
         });
       },
     },
