@@ -17,7 +17,7 @@ for(const profile of [{name:'laptop',width:1280,height:800,rate:1},{name:'phone-
    await expect(page.locator('#welcome')).toBeVisible();let start=performance.now();await enter(page);
    await expect(page.locator('#countN')).toHaveText('21',{timeout:2000});timings.homeEnterMs=performance.now()-start;timings.homeNavigationMs=performance.now()-navigation;
    await expect.poll(()=>page.evaluate(()=>window.__fog.world.entries.filter(e=>!e.toy).length)).toBe(21);
-   await expect.poll(()=>page.evaluate(()=>{const w=window.__fog.world;return w.entries.filter(e=>!e.toy).every(e=>{const p=w.project(e.body.root.position);return !p.behind&&p.x>=0&&p.x<=window.innerWidth&&p.y>=0&&p.y<=window.innerHeight;});})).toBe(true);
+   await expect.soft.poll(()=>page.evaluate(()=>{const w=window.__fog.world;return w.entries.filter(e=>!e.toy).every(e=>{const p=w.project(e.body.root.position);return !p.behind&&p.x>=0&&p.x<=window.innerWidth&&p.y>=0&&p.y<=window.innerHeight;});})).toBe(true);
    const timeNavigation=performance.now();await page.locator('#openTimelapse').click();await expect(page.locator('body')).toHaveAttribute('data-replay','true');start=performance.now();await enter(page);
    await expect(page.locator('#countN')).toHaveText('21',{timeout:2000});timings.timelapseEnterMs=performance.now()-start;timings.timelapseNavigationMs=performance.now()-timeNavigation;
    const scrub=page.locator('#replayScrub');

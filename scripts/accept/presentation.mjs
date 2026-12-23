@@ -152,7 +152,9 @@ export async function assertReadableBodies(page, state) {
   if (detail.radii.length !== detail.count) throw new Error(`${state}: expected ${detail.count} drawn bodies, measured ${detail.radii.length}`);
   if (!detail.radii.length) return {count: 0};
   const smallest = Math.min(...detail.radii);
-  if (!(smallest >= 4)) throw new Error(`${state}: a body is drawn at ${smallest.toFixed(2)}px`);
+  // Bodies keep their true size at every zoom (operator, 2026-12-21), so from afar a small one is a point: it must
+  // still cover a pixel's radius.
+  if (!(smallest >= 0.995)) throw new Error(`${state}: a body is drawn at ${smallest.toFixed(2)}px`);
   return {count: detail.count, minRadiusPx: smallest};
 }
 

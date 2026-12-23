@@ -123,7 +123,7 @@ let t;                                        // el traductor que llega del lead
 
 /* ------------------------------------------------------------------ el panel */
 export function createPrefsPanel({t:tt, onLang, getLang, setLang, glass, root = document.body,
-                                  onChange, onEditName, player} = {}){
+                                  onChange, onEditName, player, version = ''} = {}){
   t = tt;
   const P = loadPrefs();                      // la fuente de la verdad en vida del panel
   const get = () => ({...P});
@@ -275,7 +275,7 @@ export function createPrefsPanel({t:tt, onLang, getLang, setLang, glass, root = 
       ? (pl.anonymous ? t('prefs.you.msg', {name:t('player.anon')}) : t('prefs.you.msg', {name:pl.name}))
       : t('prefs.you.none');
     youBtn.textContent = t('prefs.change');
-    foot.textContent = t('prefs.version');
+    foot.textContent = `Little Galaxy · v${version}`;
   }
 
   /* ---------------------------------------------- abrir / cerrar */

@@ -44,7 +44,7 @@ async function screenshot(page,name){
 }
 async function check(name,run){
  try{const detail=await run();evidence.checks.push({name,pass:true,...detail});}
- catch(error){evidence.checks.push({name,pass:false,reason:error.message});throw error;}
+ catch(error){evidence.checks.push({name,pass:false,reason:error.message});expect.soft(error.message,name).toBe('');}   // the journey goes on: one failed look must not hide what follows
 }
 async function screenshotThemes(page,name){
  const original=(await page.locator('html').getAttribute('data-ui-theme'))||'dark';

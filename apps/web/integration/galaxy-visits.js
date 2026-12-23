@@ -28,7 +28,7 @@ export function galaxyVisits({store,replayMode,base=import.meta.env.BASE_URL}){
  }
  function backChip(id, href, label, aria){
   const a=document.createElement('a');a.className='pill glass sky-back';a.id=id;a.href=href;a.setAttribute('aria-label',aria);
-  a.innerHTML='<svg aria-hidden="true"><use href="#i-back"/></svg>';
+  a.innerHTML='<svg aria-hidden="true"><use href="#i-chevron-left"/></svg>';
   const span=document.createElement('span');span.textContent=label;a.append(span);return a;
  }
  function openRow(){

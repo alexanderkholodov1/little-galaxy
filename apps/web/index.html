@@ -55,13 +55,9 @@
     <path d="M5 18c2.5-4 4.4-5.6 7-5.6s4.5 1.6 7 5.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
     <circle cx="12" cy="4.2" r="1.7" fill="#ff8a5b"/>
   </symbol>
-  <!-- a lone arrow for a round button, centred in its box (i-back carries the dot that leads into a label) -->
+  <!-- a lone arrow for a round button, centred in its box -->
   <symbol id="i-chevron-left" viewBox="0 0 24 24">
     <path d="M15.25 5.5L8.75 12l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-  </symbol>
-  <symbol id="i-back" viewBox="0 0 24 24">
-    <path d="M14.5 5.5L8 12l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-    <circle cx="18" cy="12" r="1.6" fill="#ff8a5b"/>
   </symbol>
   <symbol id="i-close" viewBox="0 0 24 24">
     <path d="M7 7l10 10M17 7L7 17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
@@ -177,14 +173,14 @@
         </button>
       </div>
 
-      <button class="credits-link" id="btnCredits" aria-haspopup="dialog" data-i18n="author.btn">Acerca de</button>
+      <button class="pill glass credits-link" id="btnCredits" aria-haspopup="dialog" data-i18n="author.btn">Acerca de</button>
     </div>
   </section>
 
   <!-- ======================================================== taller -->
   <section class="layer" data-layer="workshop" aria-label="Taller" data-i18n-aria="ws.aria">
     <div class="ws-top">
-      <button class="pill glass" id="wsBack"><svg aria-hidden="true"><use href="#i-back"/></svg><span data-i18n="ws.back">Galaxia</span></button>
+      <button class="pill glass" id="wsBack"><svg aria-hidden="true"><use href="#i-chevron-left"/></svg><span data-i18n="ws.back">Galaxia</span></button>
     </div>
     <div class="ws-name">
       <span class="ws-name-k" data-i18n="ws.nameLabel">tu astro se llama</span>
@@ -204,7 +200,7 @@
   <!-- ======================================================== lanzamiento -->
   <section class="layer" data-layer="launch" aria-label="Lanzamiento" data-i18n-aria="launch.aria">
     <div class="ws-top">
-      <button class="pill glass" id="lpBack"><svg aria-hidden="true"><use href="#i-back"/></svg><span id="lpBackTxt" data-i18n="launch.back.workshop">Taller</span></button>
+      <button class="pill glass" id="lpBack"><svg aria-hidden="true"><use href="#i-chevron-left"/></svg><span id="lpBackTxt" data-i18n="launch.back.workshop">Taller</span></button>
     </div>
     <div class="aim glass" id="aimRead" aria-live="polite">
       <b id="aimTitle">Tíralo hacia atrás y suelta</b>
@@ -243,6 +239,7 @@
 <div class="load-err" id="loadErr" role="alert" hidden>
   <b data-i18n="err.title">El cielo no pudo encenderse</b>
   <span id="loadErrTxt" data-i18n="err.cdn">No se pudieron cargar los recursos del cielo. Revisa la conexión y recarga.</span>
+  <a class="pill" id="loadErrOpen" href="./" data-i18n="err.open" hidden>Ir a la Galaxia abierta</a>
 </div>
 
 <script>
@@ -256,6 +253,7 @@
       var m = document.getElementById('loadErrTxt');
       if(reason === 'boot'){ m.textContent = 'Algo se detuvo al arrancar. Recarga para intentarlo de nuevo.'; m.setAttribute('data-i18n', 'err.boot'); }
       if(reason === 'webgl'){ m.textContent = 'Este navegador no tiene WebGL activo; la galaxia necesita 3D.'; m.setAttribute('data-i18n', 'err.webgl'); }
+      if(reason === 'galaxy'){ m.textContent = 'No pudimos abrir esta galaxia. Puede que el enlace esté incompleto.'; m.setAttribute('data-i18n', 'err.galaxy'); document.getElementById('loadErrOpen').hidden = false; }
       if(window.__FOG_T) window.__FOG_T(e);
     };
     addEventListener('error', function(ev){ if(!window.__FOG_OK && ev && (ev.message || ev.error)) window.__FOG_FAIL('boot'); }, true);

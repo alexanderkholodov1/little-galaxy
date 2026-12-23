@@ -13,6 +13,7 @@ import {circularSpeed, GM} from './physics.js';
 import {t, register, translateDom, onLang, getLang, setLang} from './i18n.js';
 import {createLocalStore} from './store.js';
 import {track, flush} from '../integration/metrics.js';
+import {currentVersion} from '../integration/version.js';
 import {getPlayer, askPlayer} from './ui/player.js';
 import {loadPrefs, savePrefs as storePrefs, createPrefsPanel} from './ui/prefs.js';
 import {createLabels} from './ui/labels.js';
@@ -34,6 +35,7 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const numberFormats=new Map();
 const fmt=(n,d=0)=>{const key=getLang()+':'+d;if(!numberFormats.has(key))numberFormats.set(key,new Intl.NumberFormat(getLang(),{minimumFractionDigits:d,maximumFractionDigits:d}));return numberFormats.get(key).format(n);};
+const counted = (key, n) => t(key + (n === 1 ? '.one' : '.other'), {n});
 const DEBUG = import.meta.env.DEV && /[?&]debug\b/.test(location.search);
 window.__FOG_OK = false;
 
@@ -341,7 +343,7 @@ function openFire(){
   $('#focusKind').textContent = t('focus.fire.kind'); $('#focusKind').classList.remove('mine', 'toy');
   $('#focusName').textContent = t('focus.fire.name');
   $('#focusBy').textContent = t('focus.fire.by');
-  $('#focusOrbit').textContent = t('focus.fire.orbit', {n:world.entries.length});
+  $('#focusOrbit').textContent = counted('focus.fire.orbit', world.systemsInfo().find(s => s.fire)?.members ?? 0);
   card.hidden = false; card.classList.remove('pop'); void card.offsetWidth; card.classList.add('pop');
   glass.add(card); glass.refresh(card);
 }
@@ -701,7 +703,7 @@ async function ensurePlayer(){
   try{ return await asking; } finally { asking = null; }
 }
 function goLaunch(){
-  if(S.frozen || store.readOnly){toast(t('shared.frozen')); return;}
+  if(S.frozen || store.readOnly){toast(t('sky.resting.title')); return;}
   world.pendingName = S.name;
   world.pendingMaker = makerOf(S.player);
   world.moveBenchToPad();
@@ -910,6 +912,7 @@ function wireWorldEvents(){
   });
   world.on('tap-fire', () => { audio.petFire(); if(S.mode === 'home') openFire(); });
   world.on('tap-empty', () => { if(S.mode === 'home' && S.focus){ closeFocus(); } closeCredits(); });
+  world.on('view-lost', () => { closeFocus(); $('#btnRecenter').hidden = true; });
   world.on('camera-user', () => {
     if(S.mode !== 'home') return;
     if(!S.homeTouched){ S.homeTouched = true; $('#homeHint').classList.add('done'); }
@@ -992,8 +995,8 @@ function fillSystems(list, force){
   for(const s of list){
     const li = document.createElement('li'), b = document.createElement('button');
     b.className = 'sys-item'; b.title = t('systems.hint');
-    const name = s.fire ? t('systems.fire') : (s.names[0] || t('type.' + (s.kinds[0] === 'blackhole' ? 'blackhole' : 'star') + '.label'));
-    b.innerHTML = `<i class="sys-dot${s.fire ? ' fire' : s.kinds.includes('blackhole') ? ' dark' : ''}" aria-hidden="true"></i><span>${esc(name)}</span><small class="num">${esc(t('systems.count', {n:s.members}))}</small>`;
+    const name = s.fire ? t('systems.fire') : s.nursery ? t('labels.nursery').replace(/^./u, c => c.toUpperCase()) : (s.names[0] || t('type.' + (s.kinds[0] === 'blackhole' ? 'blackhole' : 'star') + '.label'));
+    b.innerHTML = `<i class="sys-dot${s.fire ? ' fire' : s.kinds.includes('blackhole') ? ' dark' : ''}" aria-hidden="true"></i><span>${esc(name)}</span><small class="num">${esc(counted('systems.count', s.members))}</small>`;
     b.addEventListener('click', () => { audio.tap(2); closeSystems(); closeFocus(); world.flyToSystem(s.id); $('#btnRecenter').hidden = false; });
     li.append(b); ul.append(li);
   }
@@ -1016,7 +1019,7 @@ function setupSound(){
 /* ================================================================== preferencias (R16) y nombres (R3) */
 function setupPrefs(){
   const btn = $('#btnPrefs');
-  prefsPanel = createPrefsPanel({t, onLang, getLang, setLang, glass,
+  prefsPanel = createPrefsPanel({version:currentVersion.version, t, onLang, getLang, setLang, glass,
     player: () => S.player && {name:S.player.displayName, anonymous:S.player.anonymous},
     onEditName: async () => {
       audio.tap(2);
@@ -1164,5 +1167,5 @@ function setupDebug(){
   });
 }
 
-const start = () => boot().catch(err => { console.error(err); window.__FOG_FAIL && window.__FOG_FAIL('boot'); });
+const start = () => boot().catch(err => { console.error(err); window.__FOG_FAIL && window.__FOG_FAIL(QS.get('g') || QS.get('galaxy') ? 'galaxy' : 'boot'); });
 document.readyState === 'loading' ? addEventListener('DOMContentLoaded', start) : start();

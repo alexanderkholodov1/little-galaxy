@@ -120,7 +120,8 @@ export default {
     'focus.fire.kind': 'la estrella de todos',
     'focus.fire.name': 'El Fogón',
     'focus.fire.by': 'Todo lo que se lanza gira a su alrededor. Nadie es dueño del fuego.',
-    'focus.fire.orbit': '{n} astros lo rodean',
+    'focus.fire.orbit.one': '{n} astro lo rodea',
+    'focus.fire.orbit.other': '{n} astros lo rodean',
 
     'ws.aria': 'Taller',
     'ws.back': 'Galaxia',
@@ -307,6 +308,8 @@ export default {
     'err.title': 'El cielo no pudo encenderse',
     'err.cdn': 'No se pudieron cargar los recursos del cielo. Revisa la conexión y recarga.',
     'err.boot': 'Algo se detuvo al arrancar. Recarga para intentarlo de nuevo.',
+    'err.galaxy': 'No pudimos abrir esta galaxia. Puede que el enlace esté incompleto.',
+    'err.open': 'Ir a la Galaxia abierta',
     'err.webgl': 'Este navegador no tiene WebGL activo; la galaxia necesita 3D.',
   },
 
@@ -411,7 +414,8 @@ export default {
     'focus.fire.kind': 'everyone’s star',
     'focus.fire.name': 'The Campfire',
     'focus.fire.by': 'Everything thrown circles around it. Nobody owns the fire.',
-    'focus.fire.orbit': '{n} bodies circle it',
+    'focus.fire.orbit.one': '{n} body circles it',
+    'focus.fire.orbit.other': '{n} bodies circle it',
 
     'ws.aria': 'Workshop',
     'ws.back': 'Galaxy',
@@ -598,6 +602,8 @@ export default {
     'err.title': 'The sky couldn’t light up',
     'err.cdn': 'The sky’s assets could not load. Check your connection and reload.',
     'err.boot': 'Something stopped on start-up. Reload to try again.',
+    'err.galaxy': 'We couldn’t open this galaxy. The link may be incomplete.',
+    'err.open': 'Go to the Open Galaxy',
     'err.webgl': 'This browser has no WebGL; the galaxy needs 3D.',
   },
 };

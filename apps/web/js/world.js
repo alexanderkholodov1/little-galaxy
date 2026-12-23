@@ -699,15 +699,18 @@ export function createWorld(canvas, opts = {}){
     rig.shift = {...v.shift}; rig.shiftGoal = {...v.shift}; rig.flight = null; rig.track = v.track ?? null;
   }
   const _cam = new THREE.Vector3(), _kp = new THREE.Vector3();
+  // what the camera rode with is not in this sky (a timelapse sought back before it): show the whole galaxy, not empty space
+  function viewLost(){ if(W.replay && W.mode === 'home'){ recenter(); emit('view-lost'); } }
   function updateRig(dt){
     rig.idle += dt;
+    if(rig.follow && W.replay && !W.entries.some(e => e.body === rig.follow)){ rig.follow = null; viewLost(); }
     // riding with a system: its anchor moves around the core, the view moves with it
     if(rig.track !== null && rig.track !== undefined && !rig.follow){
       if(plan.byId.has(rig.track)){
         _kp.copy(rig.goal.target); anchorDisplay(rig.track, rig.goal.target);
         if(rig.flight) rig.flight.to.target.copy(rig.goal.target);
         else rig.target.add(_kp.subVectors(rig.goal.target, _kp));   // carried along, not chasing
-      } else rig.track = null;
+      } else { rig.track = null; viewLost(); }
     }
     if(rig.flight){
       const f = rig.flight; f.t += dt;
@@ -974,7 +977,7 @@ export function createWorld(canvas, opts = {}){
     return plan.anchors.map(a => {
       const e = W.entries.find(x => x.id === a.id);
       let members = 0; for(const [id, anchor] of plan.anchorOf) if(anchor === a.id && id !== a.id && W.entries.some(x => x.id === id && !x.toy)) members++;
-      return {id:a.id, p:anchorDisplay(a.id, new THREE.Vector3()).toArray(), members, fire:a.kind === 'fogon', names:e ? [e.name] : [], kinds:[a.kind]};
+      return {id:a.id, p:anchorDisplay(a.id, new THREE.Vector3()).toArray(), members, fire:a.kind === 'fogon', names:e ? [e.name] : [], nursery:!!e?.nursery, kinds:[a.kind]};
     });
   }
   function flyToSystem(id){
