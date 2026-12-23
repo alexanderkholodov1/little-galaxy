@@ -308,7 +308,14 @@ test('3 a phone at 6× CPU lands a launch whose commit reaches the server six se
 for(const profile of profiles)for(const lang of ['en','es'])test(`4 keeper popup, list, create, activate and freeze (${profile.name}, ${lang})`,async({browser})=>{
  const {context,page}=await contextFor(browser,profile,lang);
  try{
-  await localOnly(context);await applyEasyList(context);let popups=0;page.on('popup',()=>popups++);
+  await localOnly(context);await applyEasyList(context);
+  // Keep what the database answered when it refuses a write: the page only says that access was denied.
+  page.on('response',async response=>{
+   if(response.status()<400||!response.url().includes('documents:commit'))return;
+   const writes=(response.request().postData()??'').slice(0,1500),answer=await response.text().catch(()=>'');
+   (evidence.refusals??=[]).push({writes,answer});console.log(`REFUSED ${response.status()} ${answer.slice(0,3000)} FOR ${writes}`);
+  });
+  let popups=0;page.on('popup',()=>popups++);
   await page.goto(`/little-galaxy/admin?emulators=1&lang=${lang}`);await expect(page.locator('html')).toHaveAttribute('lang',lang);await googleSignIn(page,`captain-${profile.name}-${lang}@example.test`);
   await expect(page.locator('#keeper-create')).toBeVisible();expect(await blockerMatches(page)).toEqual([]);expect(popups).toBe(1);
   await expect(page.locator('html')).toHaveAttribute('lang',lang);

@@ -48,12 +48,15 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Install the browsers
-        # The download sometimes hangs without an error: give up on it and ask again.
+        # The system packages sometimes hang without an error (apt): give up on them and ask again. The machine already
+        # has what Chromium needs, so only the other engines ask for them.
         run: |
+          pnpm exec playwright install chromium
+          if [ "$GALAXY_ENGINE" = chromium ]; then exit 0; fi
           for try in 1 2 3; do
-            timeout 240 pnpm exec playwright install --with-deps chromium ${{ matrix.engine }} && exit 0
+            timeout 240 pnpm exec playwright install --with-deps "$GALAXY_ENGINE" && exit 0
             # The hung installer outlives the timeout and holds the package lock.
-            sudo pkill -9 -x apt-get; sudo pkill -9 -x dpkg; sudo dpkg --configure -a
+            sudo pkill -9 -x apt-get || true; sudo pkill -9 -x dpkg || true; sudo dpkg --configure -a || true
           done
           exit 1
       - name: Run the suite with Java 21
