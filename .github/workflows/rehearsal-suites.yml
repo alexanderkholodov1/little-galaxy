@@ -47,7 +47,13 @@ jobs:
           node-version: '22'
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps chromium ${{ matrix.engine }}
+      - name: Install the browsers
+        # The download sometimes hangs without an error: give up on it and ask again.
+        run: |
+          for try in 1 2 3; do
+            timeout 240 pnpm exec playwright install --with-deps chromium ${{ matrix.engine }} && exit 0
+          done
+          exit 1
       - name: Run the suite with Java 21
         run: |
           export JAVA_HOME="$JAVA_HOME_21_X64" PATH="$JAVA_HOME_21_X64/bin:$PATH"
