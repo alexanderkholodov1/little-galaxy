@@ -188,7 +188,7 @@ export function startSharedWorld({world,store,S,loaded,normDesign,toast,updateCo
     playback.announce(say('replay.launched',{who,what}));
   });
   const onManifest=({detail})=>{saveDraft();S.galaxy=detail;readonly();visits.render();worker.postMessage({tick:target()});};
-  const onError=({detail})=>toast(say('sky.hear',{message:detail.message}));
+  const onError=({detail})=>{console.warn('The live sky stopped answering.',detail);toast(say('sky.hear'));};
   const onNotice=({detail})=>toast(detail);
   const onSelection=()=>{saveDraft();location.reload();};
   addEventListener('galaxy:actions',onActions);addEventListener('galaxy:manifest',onManifest);

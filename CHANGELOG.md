@@ -8,7 +8,7 @@
   orbit, the simulation ignites a nursery star beside the body, on the next place of the
   galaxy, and a new solar system begins there. Bodies and homes are recorded in id order,
   so every replay of a log gives the same state.
-- The Open Galaxy keeps its id, its accepted launches and its 13 bodies. The release
+- The Open Galaxy keeps its id, its accepted launches and its bodies. The release
   migrates it in place to the new kernel (`ensureOpenSandbox`): it sets the kernel and
   removes the states stored under the old one (live snapshot, checkpoint, certification),
   which the new kernel re-derives from the log. The fair is untouched: its record,
@@ -47,7 +47,11 @@
   timelapse speeds are at least 44px wide on phones. Settings shows the version that is running.
 - A link to a galaxy that does not exist offers the way to the Open Galaxy. A timelapse taken back to before
   the system on screen existed shows the whole galaxy instead of empty space.
-- `rehearsal/**` branches and pull requests to `main` also run the rules, interface, live-deploy and acceptance suites on GitHub.
+- Names can be read from afar. A visit downloads a third less: the painted sky is stored in lossless WebP.
+- When the free database's daily allowance is spent, the game says that many people are visiting; when Google refuses
+  another anonymous account from a crowded network, the sky still opens and the first launch signs in. Notices never
+  show a raw error. With a mouse, the hint speaks of the wheel and clicks.
+- `rehearsal/**` branches and pull requests to `main` also run the rules, interface, live-deploy, acceptance and device suites (ten screens on three engines) on GitHub.
 - CI and the release run on Ubuntu 24.04 (Playwright's Chromium does not support the
   newer `ubuntu-latest` image).
 

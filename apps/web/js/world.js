@@ -45,7 +45,7 @@ const ease = t => t*t*t*(t*(t*6 - 15) + 10);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const angDiff = (a, b) => { let d = (b - a) % TAU; if(d > Math.PI) d -= TAU; if(d < -Math.PI) d += TAU; return d; };
 
-const skyFaces=['px','nx','py','ny','pz','nz'].map(face=>new URL(`../src/assets/sky/${face}.png`,import.meta.url).href);
+const skyFaces=['px','nx','py','ny','pz','nz'].map(face=>new URL(`../src/assets/sky/${face}.webp`,import.meta.url).href);
 let skyAssets;
 export function preloadSky(){
   return skyAssets??=new THREE.CubeTextureLoader().loadAsync(skyFaces).then(texture=>{

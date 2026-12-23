@@ -120,7 +120,7 @@ export function createLabels({root, t}) {
       r.x=r.item.x; r.y=r.item.y-Math.max(0,r.item.radius)-6;
     }
     for (const [id,r] of records) {
-      const target=r.want ? (r.strong ? .95 : (r.item.anon ? .25 : .32)*(1-.7*r.item.depth)) : 0;
+      const target=r.want ? (r.strong ? .95 : (r.item.anon ? .6 : .74)*(1-.35*r.item.depth)) : 0;
       if (r.target!==target) {
         r.target=target; r.from=r.alpha; r.since=now-dt;
         r.duration=reduce ? 80 : target>r.alpha ? 160 : 200;

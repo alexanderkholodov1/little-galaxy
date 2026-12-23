@@ -158,8 +158,9 @@ export async function assertReadableBodies(page, state) {
   return {count: detail.count, minRadiusPx: smallest};
 }
 
-// At rest the galaxy is framed in the band the chrome leaves free (world.js views().home), so every body is drawn inside
-// it at every turn of the galaxy (2026-10-30: the timelapse panel and the fair's main button covered fair bodies).
+// At rest the galaxy is seen close (operator, 2026-12-21: the whole-galaxy view was "mucho más" far than it should), so
+// its outermost bodies cross the edges for part of each turn. What always holds: the band ends above the main control
+// and most bodies are drawn inside it. tests/ui/recorded-sky.spec.js checks that zooming out reaches every body.
 export async function assertBodiesInBand(page, state) {
   await expect.poll(() => page.evaluate(() => {
     const frame = window.__galaxyFrame?.();
@@ -169,8 +170,8 @@ export async function assertBodiesInBand(page, state) {
     const main = [...document.querySelectorAll('#openTimelapse, #timeRuler')].filter(el => el.checkVisibility()).map(el => el.getBoundingClientRect().top);
     if (main.length && bottom > Math.min(...main) + 1) return `the band ends at ${Math.round(bottom)}px, below the main control at ${Math.round(Math.min(...main))}px`;
     const outside = frame.discs.filter(d => d.y - d.r < top || d.y + d.r > bottom).map(d => `${Math.round(d.y)}±${Math.round(d.r)}px`);
-    return outside.length ? `outside ${Math.round(top)}-${Math.round(bottom)}px: ${outside.join(', ')}` : 'inside';
-  }), {message: `${state}: every body inside the free band`, timeout: 15000}).toBe('inside');
+    return outside.length > frame.discs.length*0.4 ? `outside ${Math.round(top)}-${Math.round(bottom)}px: ${outside.join(', ')}` : 'inside';
+  }), {message: `${state}: most bodies inside the free band`, timeout: 15000}).toBe('inside');
 }
 
 export async function assertFairReturn(page) {

@@ -9,14 +9,20 @@ permissions:
   contents: read
 jobs:
   suite:
-    name: ${{ matrix.suite }}
+    name: ${{ matrix.suite }}${{ matrix.suite == 'test:devices' && format(' ({0})', matrix.engine) || '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         suite: ['test:rules', 'test:ui', 'test:live-safety', 'accept']
+        engine: [chromium]
+        include:
+          - {suite: 'test:devices', engine: chromium}
+          - {suite: 'test:devices', engine: firefox}
+          - {suite: 'test:devices', engine: webkit}
     env:
+      GALAXY_ENGINE: ${{ matrix.engine }}
       VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
       VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
       VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
@@ -34,7 +40,7 @@ jobs:
           node-version: '22'
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm exec playwright install --with-deps chromium ${{ matrix.engine }}
       - name: Run the suite with Java 21
         run: |
           export JAVA_HOME="$JAVA_HOME_21_X64" PATH="$JAVA_HOME_21_X64/bin:$PATH"
@@ -48,6 +54,8 @@ jobs:
             .tmp/accept-*.json
             .tmp/ui-results
             .tmp/accept-browser
+            .tmp/accept-screenshots
+            .tmp/devices
             .live-safety/evidence
           if-no-files-found: ignore
           retention-days: 7

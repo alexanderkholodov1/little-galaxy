@@ -35,3 +35,6 @@ it.each([
 ])('tells connection failures apart from other refusals (%#)',(error,expected)=>{
  expect(launchVoice(error)).toMatch(expected);
 });
+it.each([{code:'resource-exhausted'},{message:'Clock synchronization failed (429)'},{message:'Saving is unavailable right now',cause:{code:'auth/too-many-requests'}}])('says that too many people are launching: %o',error=>{
+ expect(launchVoice(error)).toMatch(/So many people are launching/);
+});

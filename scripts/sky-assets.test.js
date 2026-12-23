@@ -8,5 +8,5 @@ it('ships the unchanged procedural sky in six intact linear cubemap faces',async
  const source=world.slice(world.indexOf('const BAND_N'),world.indexOf('const skyReady'))+body.slice(body.indexOf('export const NOISE'),body.indexOf('const HEIGHT'));
  expect(hash(source)).toBe(metadata.sourceSHA256);
  expect(metadata.size).toBe(512);expect(metadata.comparisonMaxChannelError).toBe(0);
- for(const name of ['px','nx','py','ny','pz','nz'])expect(hash(await readFile(root+name+'.png'))).toBe(metadata.files[name+'.png']);
+ for(const name of ['px','nx','py','ny','pz','nz'])expect(hash(await readFile(root+name+'.webp'))).toBe(metadata.files[name+'.webp']);
 });

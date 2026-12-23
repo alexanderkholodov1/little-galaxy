@@ -227,6 +227,8 @@ test('3 a phone at 6× CPU lands a launch whose commit reaches the server six se
    // Model a busy phone or a slow uplink: the commit leaves the browser six seconds after it was built.
    if(mode==='late')await new Promise(resolve=>setTimeout(resolve,6000));
    const response=await route.fetch(),text=await response.text();let json={};try{json=JSON.parse(text);}catch{/* Keep the raw body. */}
+   // The phone loses its signal after the server accepted the launch and before it hears so.
+   if(mode==='lost'){commits.push({mode,status:response.status()});return route.abort('connectionreset');}
    commits.push({mode,status:response.status(),...launchCommit(body,json),...(response.ok()?{}:{denial:text.slice(0,4000)})});
    return route.fulfill({response,body:text});
   });
@@ -283,6 +285,17 @@ test('3 a phone at 6× CPU lands a launch whose commit reaches the server six se
    await expect(page.locator('body')).toHaveAttribute('data-sequence',String(before+2),{timeout:45000});
    expect(commits.map(c=>c.mode)).toEqual(['late','refuse','direct']);
   });
+  await page.reload();await expect(page.locator('body')).toHaveAttribute('data-sky-ready','true',{timeout:60000});await enter(page);
+  next='lost';await toPad();await fling();
+  await check('a launch whose answer is lost happens exactly once',async()=>{
+   const accepted=()=>withDatabase(async db=>(await db.collection(`galaxies/${galaxyId}/actions`).count().get()).data().count);
+   await expect.poll(()=>commits.at(-1).mode==='lost'||commits.length>4).toBe(true);
+   await expect(page.locator('body')).toHaveAttribute('data-sequence',String(before+3),{timeout:45000});
+   // Throw again if the page asked for it: the same body keeps its launch id, so nothing is duplicated.
+   if(await page.locator('body').getAttribute('data-bench-state')==='pad'){await fling();await page.waitForTimeout(8000);}
+   expect(await accepted()).toBe(before+3);
+   return {commits:commits.map(c=>c.mode)};
+  });
  }catch(error){
   // Keep the emulator's rule evaluation for a refused commit with the journey's evidence.
   const denial=commits.find(c=>c.denial);if(denial)error.message+=`\nEmulator commit response: ${denial.denial}`;
@@ -321,4 +334,34 @@ for(const profile of profiles)for(const lang of ['en','es'])test(`4 keeper popup
   expect(popups).toBe(2);
   await check('outsider Firestore admin probe is denied',()=>assertAdminProbeDenied(process.env.ACCEPT_SANDBOX));
  }finally{await context.close();}
+});
+for(const lang of ['en','es'])test(`5 a spent daily allowance and a refused sign-up are told apart and never strand the visitor (${lang})`,async({browser})=>{
+ const phone={name:'phone',width:390,height:844,rate:1};
+ const quota=await contextFor(browser,phone,lang);
+ try{
+  await localOnly(quota.context);
+  await quota.context.route(url=>url.port==='8080',route=>route.fulfill({status:429,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify({error:{code:429,message:'Quota exceeded.',status:'RESOURCE_EXHAUSTED'}})}));
+  for(const query of ['','&g=bad-2026&view=recorded']){
+   await quota.page.goto(`/little-galaxy/?emulators=1&lang=${lang}${query}`);
+   await expect(quota.page.locator('#loadErrTxt')).toHaveText(lang==='es'?'Hoy hay muchísima gente visitando el cielo. Vuelve a intentarlo más tarde.':'So many people are visiting the sky today. Please try again later.');
+  }
+  await screenshot(quota.page,`quota-phone-${lang}`);
+ }finally{await quota.context.close();}
+ const guest=await contextFor(browser,phone,lang);let refuse=true;
+ try{
+  await localOnly(guest.context);
+  await guest.context.route(url=>url.port==='9099'&&url.pathname.endsWith('accounts:signUp'),route=>refuse?route.fulfill({status:400,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify({error:{code:400,message:'TOO_MANY_ATTEMPTS_TRY_LATER'}})}):route.continue());
+  // The keeper journey may have left another galaxy public: open the sandbox by name.
+  await withDatabase(db=>db.doc('config/live').update({activePublicGalaxyId:process.env.ACCEPT_SANDBOX}));
+  const page=guest.page;await page.goto(`/little-galaxy/?emulators=1&lang=${lang}`);
+  await expect(page.locator('body')).toHaveAttribute('data-sky-ready','true',{timeout:60000});await enter(page);
+  const before=Number(await page.locator('body').getAttribute('data-sequence'));
+  const toPad=async()=>{await page.locator('#btnCreate').click();await expect(page.locator('body')).toHaveAttribute('data-workshop-focus','near');await page.locator('#btnToPad').click();if(await page.locator('.pu-sec').isVisible({timeout:3000}).catch(()=>false))await page.locator('.pu-sec').click();await expect(page.locator('body')).toHaveAttribute('data-bench-state','pad');};
+  const fling=async()=>{const box=await page.locator('canvas').first().boundingBox(),x=box.x+box.width*.5,y=box.y+box.height*.635;await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+box.width*.23,y+box.height*.13,{steps:8});await page.mouse.up();};
+  await toPad();await fling();
+  await expect(page.locator('#toasts')).toContainText(lang==='es'?'Hay muchísima gente lanzando astros.':'So many people are launching right now.');
+  await expect(page.locator('body')).toHaveAttribute('data-bench-state','pad');
+  refuse=false;await fling();
+  await expect(page.locator('body')).toHaveAttribute('data-sequence',String(before+1),{timeout:45000});
+ }finally{await guest.context.close();}
 });

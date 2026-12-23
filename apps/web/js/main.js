@@ -148,10 +148,10 @@ async function boot(){
   translateDom();
   onLang(relang);
   world.on('frame', onFrame);
-  const openingPlayer=S.player;let recoveringPlayer=false;
+  const openingPlayer=S.player;let recoveringPlayer=false,recoverIn=5000;
   async function recoverPlayer(){
     try{const player=await store.restorePlayer?.();if(player&&S.player===openingPlayer){S.player=player;world.owner=store.owner();prefsPanel?.refresh();}}
-    catch{setTimeout(recoverPlayer,5000);}
+    catch{setTimeout(recoverPlayer,recoverIn);recoverIn=Math.min(recoverIn*2,300000);}
   }
   world.on('frame',()=>{if(!recoveringPlayer&&document.body.dataset.galaxyDrawn==='true'){recoveringPlayer=true;setTimeout(recoverPlayer,0);}});
   wireWorldEvents();
@@ -304,6 +304,7 @@ function setupHome(){
   new MutationObserver(() => { document.body.dataset.zoomed = String(!$('#btnRecenter').hidden); }).observe($('#btnRecenter'), {attributes:true, attributeFilter:['hidden']});
   $('#btnRecenter').addEventListener('click', () => { audio.tap(1); closeFocus(); world.recenter(); $('#btnRecenter').hidden = true; audio.whoosh(.6); });
   $('#focusClose').addEventListener('click', () => { audio.back(); closeFocus(); });
+  if(matchMedia('(hover: hover) and (pointer: fine)').matches){ const hint = $('#homeHint span'); hint.dataset.i18n = 'home.hint.mouse'; hint.textContent = t('home.hint.mouse'); }
   setTimeout(() => $('#homeHint').classList.add('done'), 9000);
 }
 function windup(btn, then){
@@ -1167,5 +1168,12 @@ function setupDebug(){
   });
 }
 
-const start = () => boot().catch(err => { console.error(err); window.__FOG_FAIL && window.__FOG_FAIL(QS.get('g') || QS.get('galaxy') ? 'galaxy' : 'boot'); });
+// Say what really happened: the free database's daily allowance is spent, the network is gone, or the link names no galaxy.
+function failure(err){
+  const said = `${err?.code || ''} ${err?.message || ''}`;
+  if(/resource.exhausted|\(429\)|quota exceeded/i.test(said)) return 'busy';
+  if(!navigator.onLine || /failed to fetch|networkerror|load failed|unavailable|client is offline/i.test(said)) return 'cdn';
+  return QS.get('g') || QS.get('galaxy') ? 'galaxy' : 'boot';
+}
+const start = () => boot().catch(err => { console.error(err); window.__FOG_FAIL && window.__FOG_FAIL(failure(err)); });
 document.readyState === 'loading' ? addEventListener('DOMContentLoaded', start) : start();

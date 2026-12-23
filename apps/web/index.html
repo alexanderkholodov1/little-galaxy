@@ -252,6 +252,7 @@
       if(!e) return; e.hidden = false;
       var m = document.getElementById('loadErrTxt');
       if(reason === 'boot'){ m.textContent = 'Algo se detuvo al arrancar. Recarga para intentarlo de nuevo.'; m.setAttribute('data-i18n', 'err.boot'); }
+      if(reason === 'busy'){ m.textContent = 'Hoy hay muchísima gente visitando el cielo. Vuelve a intentarlo más tarde.'; m.setAttribute('data-i18n', 'err.busy'); }
       if(reason === 'webgl'){ m.textContent = 'Este navegador no tiene WebGL activo; la galaxia necesita 3D.'; m.setAttribute('data-i18n', 'err.webgl'); }
       if(reason === 'galaxy'){ m.textContent = 'No pudimos abrir esta galaxia. Puede que el enlace esté incompleto.'; m.setAttribute('data-i18n', 'err.galaxy'); document.getElementById('loadErrOpen').hidden = false; }
       if(window.__FOG_T) window.__FOG_T(e);
