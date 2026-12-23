@@ -34,6 +34,12 @@ jobs:
         with:
           name: galaxy-dist
           path: deploy/little-galaxy
+      - name: Serve this pull request's heavy files from Cloudflare
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          DEPLOYMENT: pr-${{ github.event.pull_request.number }}
+        run: node scripts/files-host.mjs deploy/little-galaxy preview "$DEPLOYMENT"
       - name: Prepare preview-only Hosting configuration for the checked build
         env:
           CHECKED_COMMIT: ${{ github.sha }}

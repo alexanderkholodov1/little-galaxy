@@ -14,6 +14,11 @@ export default defineConfig(({ command, mode }) => {
     () => gitText(['describe', '--tags', '--match', 'v[0-9]*', '--abbrev=7']));
   return {
     base: '/little-galaxy/',
+    // Files a script loads follow the address that served that script, so one build runs from this site or from the
+    // files host (scripts/files-host.mjs). Two stay on the page's own address: a browser starts no worker from
+    // another one, and the page has already loaded its styles from there.
+    experimental: {renderBuiltUrl: (file, {hostType}) => hostType !== 'js' ? undefined
+      : /\.css$|replay-worker/.test(file) ? {runtime: `location.origin+${JSON.stringify('/little-galaxy/' + file)}`} : {relative: true}},
     build: {rolldownOptions: {input: {game: fileURLToPath(new URL('./index.html', import.meta.url)), admin: fileURLToPath(new URL('./admin.html', import.meta.url))}}},
     define: {
       __APP_VERSION__: JSON.stringify(metadata.version),

@@ -77,6 +77,13 @@ jobs:
           VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ vars.VITE_FIREBASE_MESSAGING_SENDER_ID }}
           VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
         run: pnpm run build
+      - name: Serve this release's heavy files from Cloudflare
+        # Before packing, so the candidate tests the same page that is published.
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          RELEASE_TAG: ${{ needs.guard.outputs.tag }}
+        run: node scripts/files-host.mjs apps/web/dist release "$RELEASE_TAG"
       - name: Pack and checksum release files
         env:
           RELEASE_TAG: ${{ needs.guard.outputs.tag }}

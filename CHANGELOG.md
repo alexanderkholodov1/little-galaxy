@@ -17,6 +17,9 @@
   the way back clear of the other controls; the keeper's panel never shows a list from before
   a change. Creating a galaxy is no longer refused
   when the browser's clock runs slightly ahead of the server's.
+- The game's heavy files (scripts, sky, fonts) come from Cloudflare, whose static files have no
+  quota (`scripts/files-host.mjs`). The page, its styles, its worker and its data stay on its own
+  address, which also keeps a copy of everything for a visitor who cannot reach Cloudflare.
 - The Open Galaxy opens at once: the build ships its state computed by the current kernel
   from the public log, which the client shows while the worker verifies it by a full
   replay.

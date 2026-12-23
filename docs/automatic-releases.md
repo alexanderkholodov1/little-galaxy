@@ -148,3 +148,18 @@ and the exact client are released and the client is confirmed live, `open-sandbo
 creates/selects an open current-kernel galaxy. Activation is deliberately after client publication
 so an older browser never receives a newly selected incompatible kernel before it can reload.
 The original frozen generation is never relabelled, unfrozen or edited by this setup.
+
+## Heavy files on Cloudflare
+
+Firebase Hosting's free transfer (10 GB a month for the whole portfolio project) runs out with a public announcement,
+and then every site of the project is disabled. So `scripts/files-host.mjs` puts the built client's scripts, sky and
+fonts on the Cloudflare Worker `little-galaxy-files` (files only, no code; static requests are free and unlimited) and
+points `index.html` and the font addresses there.
+
+- A release uses the stable address and keeps the files of the last five releases, for open pages and rollbacks. It runs
+  before the package is made, so the candidate tests what is published. A pull request gets an address of its own.
+- The page, its styles, its worker, its data and the keeper's panel stay on the site. So does a copy of every file:
+  a visitor whose browser cannot reach Cloudflare within four seconds plays from the site.
+- It needs the secret `CLOUDFLARE_API_TOKEN` (template "Edit Cloudflare Workers") and the variable
+  `CLOUDFLARE_ACCOUNT_ID`. Without them, or if the upload fails, the release goes out from the site alone and the
+  workflow shows a warning: publish again once it is fixed, since that release spends Firebase's transfer.
