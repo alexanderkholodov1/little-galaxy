@@ -25,7 +25,8 @@ for(const profile of [{name:'laptop',width:1280,height:800,rate:1},{name:'phone-
    const timeNavigation=performance.now();await page.locator('#openTimelapse').click();await expect(page.locator('body')).toHaveAttribute('data-replay','true');start=performance.now();await enter(page);
    await expect(page.locator('#countN')).toHaveText('21',{timeout:2000});timings.timelapseEnterMs=performance.now()-start;timings.timelapseNavigationMs=performance.now()-timeNavigation;
    const scrub=page.locator('#replayScrub');
-   async function key(name,tick,count){const time=performance.now();await scrub.focus();await page.keyboard.press(name);await expect(page.locator('body')).toHaveAttribute('data-tick',String(tick),{timeout:2000});await expect(page.locator('#countN')).toHaveText(String(count));timings.seeks.push({input:name,ms:performance.now()-time});}
+   // 5 s, as below: GitHub's machine once paused past 2 s in a seek that takes 0.2 s, and finished it (2026-12-23).
+   async function key(name,tick,count){const time=performance.now();await scrub.focus();await page.keyboard.press(name);await expect(page.locator('body')).toHaveAttribute('data-tick',String(tick),{timeout:5000});await expect(page.locator('#countN')).toHaveText(String(count));timings.seeks.push({input:name,ms:performance.now()-time});}
    await key('Home',0,0);await key('ArrowRight',120,0);await key('End',fixture.end,21);
    // A real pointer seek must reach the middle of the ruler, not merely change its label.
    const box=await scrub.boundingBox();start=performance.now();await page.mouse.click(box.x+box.width*.5,box.y+box.height*.5);

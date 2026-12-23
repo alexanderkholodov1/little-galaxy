@@ -52,6 +52,8 @@ jobs:
         run: |
           for try in 1 2 3; do
             timeout 240 pnpm exec playwright install --with-deps chromium ${{ matrix.engine }} && exit 0
+            # The hung installer outlives the timeout and holds the package lock.
+            sudo pkill -9 -x apt-get; sudo pkill -9 -x dpkg; sudo dpkg --configure -a
           done
           exit 1
       - name: Run the suite with Java 21
