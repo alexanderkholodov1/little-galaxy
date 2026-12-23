@@ -3,7 +3,7 @@ import {mkdir} from 'node:fs/promises';
 import {enter, seedGalaxy} from './galaxy-fixture.js';
 import {seedRecordedSky} from './recorded-fixture.js';
 import {localOnly} from './admin-helper.js';
-import {expectLayout} from './layout-geometry.js';
+import {expectLayout, settleLayout} from './layout-geometry.js';
 
 const engine = process.env.GALAXY_ENGINE || 'chromium';
 const sizes = [[320, 568], [360, 740], [390, 844], [844, 390], [768, 1024], [1024, 768], [1366, 657], [1920, 1080], [2560, 1440], [3440, 1440], [3840, 2160]];
@@ -23,9 +23,13 @@ for (const [index, [width, height]] of sizes.entries()) {
         await localOnly(context);
         await context.addInitScript(value => localStorage.setItem('little-galaxy.ui-theme', value), theme);
         const page = await context.newPage();
-        page.on('pageerror', error => errors.push(error.message));
+        // WebKit reports as a page error each open connection that it closes itself when the page changes.
+        page.on('pageerror', error => {
+          if (!(engine === 'webkit' && /Firestore\/Listen\/channel\S* due to access control checks\.$/u.test(error.message))) errors.push(error.message);
+        });
         await mkdir('.tmp/devices/shots', {recursive: true});
         const look = async state => {
+          await settleLayout(page);
           await page.screenshot({path: `.tmp/devices/shots/${engine}-${width}x${height}-${lang}-${state}.jpg`, type: 'jpeg', quality: 70, timeout: 60000});
           await test.step(state, () => expectLayout(page, state)).catch(error => expect.soft(error.message, state).toBe(''));
         };

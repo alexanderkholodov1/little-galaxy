@@ -207,6 +207,8 @@ for(const profile of profiles)for(const lang of ['en','es']){
  });
 }
 // A commit body and its response are Firestore REST JSON; read the launch's own stamp and the server's commit time.
+// The page opens on a saved picture and then catches up: the launches a galaxy holds are counted in its log.
+const launchesIn=id=>withDatabase(async db=>(await db.collection(`galaxies/${id}/actions`).count().get()).data().count);
 function launchCommit(body,response){
  const write=JSON.parse(body).writes.find(w=>/\/actions\/[^/]+$/u.test(w.update?.name??''))?.update.fields;
  // A repeated launch finds its body already in the sky: the commit only verifies it and writes nothing.
@@ -237,7 +239,7 @@ test('3 a phone at 6× CPU lands a launch whose commit reaches the server six se
   await page.goto('/galaxy/?emulators=1&lang=en');
   await expect(page.locator('body')).toHaveAttribute('data-sky-ready','true',{timeout:60000});await enter(page);
   const galaxyId=await page.locator('body').getAttribute('data-galaxy'),epoch=await withDatabase(async db=>(await db.doc(`galaxies/${galaxyId}`).get()).data().epoch);
-  const before=Number(await page.locator('body').getAttribute('data-sequence'));
+  const before=await launchesIn(await page.locator('body').getAttribute('data-galaxy'));
   const toPad=async()=>{
    await page.locator('#btnCreate').click();await expect(page.locator('body')).toHaveAttribute('data-workshop-focus','near');
    await page.locator('#btnToPad').click();if(await page.locator('.pu-sec').isVisible({timeout:3000}).catch(()=>false))await page.locator('.pu-sec').click();
@@ -290,12 +292,11 @@ test('3 a phone at 6× CPU lands a launch whose commit reaches the server six se
   await page.reload();await expect(page.locator('body')).toHaveAttribute('data-sky-ready','true',{timeout:60000});await enter(page);
   next='lost';await toPad();await fling();
   await check('a launch whose answer is lost happens exactly once',async()=>{
-   const accepted=()=>withDatabase(async db=>(await db.collection(`galaxies/${galaxyId}/actions`).count().get()).data().count);
    await expect.poll(()=>commits.at(-1).mode==='lost'||commits.length>4).toBe(true);
    await expect(page.locator('body')).toHaveAttribute('data-sequence',String(before+3),{timeout:45000});
    // Throw again if the page asked for it: the same body keeps its launch id, so nothing is duplicated.
    if(await page.locator('body').getAttribute('data-bench-state')==='pad'){await fling();await page.waitForTimeout(8000);}
-   expect(await accepted()).toBe(before+3);
+   expect(await launchesIn(galaxyId)).toBe(before+3);
    return {commits:commits.map(c=>c.mode)};
   });
  }catch(error){
@@ -357,7 +358,7 @@ for(const lang of ['en','es'])test(`5 a spent daily allowance and a refused sign
   await withDatabase(db=>db.doc('config/live').update({activePublicGalaxyId:process.env.ACCEPT_SANDBOX}));
   const page=guest.page;await page.goto(`/little-galaxy/?emulators=1&lang=${lang}`);
   await expect(page.locator('body')).toHaveAttribute('data-sky-ready','true',{timeout:60000});await enter(page);
-  const before=Number(await page.locator('body').getAttribute('data-sequence'));
+  const before=await launchesIn(await page.locator('body').getAttribute('data-galaxy'));
   const toPad=async()=>{await page.locator('#btnCreate').click();await expect(page.locator('body')).toHaveAttribute('data-workshop-focus','near');await page.locator('#btnToPad').click();if(await page.locator('.pu-sec').isVisible({timeout:3000}).catch(()=>false))await page.locator('.pu-sec').click();await expect(page.locator('body')).toHaveAttribute('data-bench-state','pad');};
   const fling=async()=>{const box=await page.locator('canvas').first().boundingBox(),x=box.x+box.width*.5,y=box.y+box.height*.635;await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+box.width*.23,y+box.height*.13,{steps:8});await page.mouse.up();};
   await toPad();await fling();

@@ -1,4 +1,4 @@
-/* global document, window, getComputedStyle, innerWidth, innerHeight, NodeFilter */
+/* global document, window, requestAnimationFrame, getComputedStyle, innerWidth, innerHeight, NodeFilter */
 import {expect} from '@playwright/test';
 
 export async function settleLayout(page) {
@@ -8,6 +8,15 @@ export async function settleLayout(page) {
     await Promise.all(document.getAnimations().filter(animation =>
       animation.effect?.getComputedTiming().iterations !== Infinity,
     ).map(animation => animation.finished.catch(() => {})));
+    // A panel that opens moves its neighbours a frame or two later: wait until every control has held its place.
+    const places = () => [...document.querySelectorAll('button, a[href], input, dialog')].map(el => {
+      const {left, top, width, height} = el.getBoundingClientRect(); return [left, top, width, height].map(Math.round).join();
+    }).join('|');
+    const until = performance.now() + 3000;
+    for (let last = places(), held = 0; held < 6 && performance.now() < until;) {
+      await new Promise(resolve => requestAnimationFrame(resolve));
+      const now = places(); held = now === last ? held + 1 : 0; last = now;
+    }
   });
 }
 
