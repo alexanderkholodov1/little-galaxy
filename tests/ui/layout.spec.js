@@ -10,6 +10,7 @@ for (const viewport of [{width: 360, height: 780}, {width: 1280, height: 800}]) 
     : [{lang: viewport.width === 360 ? 'es' : 'en', theme: viewport.width === 360 ? 'light' : 'dark'}];
   for (const {lang, theme} of variants) {
     test(`presentable layouts at ${viewport.width}px, ${lang}, ${theme}, reduced motion`, async ({browser}) => {
+      test.setTimeout(150000);   // some forty layouts, each on a machine without a graphics card
       const id = await seedGalaxy();
       const context = await browser.newContext({viewport, reducedMotion: 'reduce', hasTouch: viewport.width < 600, isMobile: viewport.width < 600});
       try {

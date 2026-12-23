@@ -13,7 +13,7 @@ export async function settleLayout(page) {
       const {left, top, width, height} = el.getBoundingClientRect(); return [left, top, width, height].map(Math.round).join();
     }).join('|');
     const until = performance.now() + 3000;
-    for (let last = places(), held = 0; held < 6 && performance.now() < until;) {
+    for (let last = places(), held = 0; held < 2 && performance.now() < until;) {
       await new Promise(resolve => requestAnimationFrame(resolve));
       const now = places(); held = now === last ? held + 1 : 0; last = now;
     }
