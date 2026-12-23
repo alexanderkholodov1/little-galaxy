@@ -1797,6 +1797,7 @@ export function createWorld(canvas, opts = {}){
   /* ================================================================ bucle */
   const ctxBody = {dt:0, light:new THREE.Vector3(), sun:SUN, mode:'galaxy', rm:RM, aurora:0, px:1};
   let frames = 0, slowAcc = 0, slowN = 0;
+  let leanDt = 0;
   function frame(dtRaw){
 
     document.body.dataset.benchState=W.benchState;
@@ -1812,7 +1813,10 @@ export function createWorld(canvas, opts = {}){
     fire.position.copy(SUN); W.embers.position.copy(SUN); W.aurora.position.copy(SUN);
     // wrapped to one turn: the shader's single precision cannot hold millions of seconds of angle, and the dust jumped
     W.dust.material.uniforms.uPattern.value = patternAngle(galT) % (2*Math.PI);
-    sampleTrails(dt);
+    // a phone that still struggles at the lowest resolution (see the budget below) redraws the trails every third frame
+    // and leaves out what cannot be seen on a body a few pixels wide
+    const lean = W.lean, leanTurn = lean && frames % 3 !== 0; leanDt += dt;
+    if(!leanTurn) sampleTrails(leanDt);
     // aurora
     let aurAmp = 0;
     if(aurora){
@@ -1839,7 +1843,11 @@ export function createWorld(canvas, opts = {}){
         if(e.dieAt && W.t > e.dieAt) retire(e);
         if(e.dying && (e.dying += dt) > 1.3) (dead ||= []).push(e);
       }
-      e.body.update(ctxBody);
+      const small = lean && !e.toy && pxRadius(e.body.root.position, e.body.visR) < 3;
+      if(small && leanTurn && e.leanSeen) continue;
+      if(small) ctxBody.dt = leanDt;
+      e.body.update(ctxBody); ctxBody.dt = dt; e.leanSeen = small;
+      e.body.setDetail(!small);
     }
     if(dead) dead.forEach(removeEntry);
     // tu astro en el banco / plataforma
@@ -1926,7 +1934,7 @@ export function createWorld(canvas, opts = {}){
     burstPts.visible = anyB;
     if(anyB){ burstGeo.attributes.position.needsUpdate = true; burstGeo.attributes.aLife.needsUpdate = true; burstGeo.attributes.aCol.needsUpdate = true; }
 
-    writeTrails();
+    if(!leanTurn){ writeTrails(); leanDt = 0; }
     updatePings(dtRaw);
     readBand(dtRaw);
     updateRig(dt);
@@ -1942,7 +1950,10 @@ export function createWorld(canvas, opts = {}){
     if(dtRaw > 0 && !document.hidden){ slowAcc += dtRaw; slowN++; }
     if(slowN >= 90){
       const avg = slowAcc/slowN; slowAcc = 0; slowN = 0;
-      if(avg > 0.026 && dprCap > 1 && quality === 'auto'){ dprCap = Math.max(1, dprCap - .25); resize(); }
+      if(avg > 0.026 && quality === 'auto'){
+        if(dprCap > 1){ dprCap = Math.max(1, dprCap - .25); resize(); }
+        else W.lean = true;
+      }
     }
     W.fps += ((dtRaw > 0 ? 1/dtRaw : 60) - W.fps)*0.05;
     emit('frame', dt);
@@ -1965,6 +1976,7 @@ export function createWorld(canvas, opts = {}){
     quality = q === 'low' || q === 'high' ? q : 'auto';
     const dpr = window.devicePixelRatio || 1;
     dprCap=Math.min(dpr,quality==='low'?1:pixelCap);
+    W.lean = quality === 'low';
     resize();
   }
 

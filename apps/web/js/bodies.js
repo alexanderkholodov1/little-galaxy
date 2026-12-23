@@ -872,6 +872,12 @@ export class Body {
     }
   }
 
+  // Air, clouds and rings are drawn apart from the surface; on a body a few pixels wide they only cost (world.js, lean).
+  setDetail(on){
+    const P = this.parts;
+    if(P.atmo) P.atmo.visible = on;
+    if(!on){ if(P.clouds) P.clouds.visible = false; if(P.ringPivot) P.ringPivot.visible = false; }
+  }
   // ctx: {dt, light (Vector3 mundo), sun (Vector3), cam (Vector3), mode, rm (movimiento reducido), aurora}
   update(ctx){
     const dt = ctx.dt, P = this.parts, d = this.d;

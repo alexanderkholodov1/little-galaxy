@@ -91,10 +91,10 @@ export function createSharedStore({galaxyId=null,booth=false,readOnly=false,repl
     async recordings(){return (await backend.store.listGalaxies()).filter(g=>g.visibility==='public'&&g.status!=='active'&&g.writePolicy==='frozen');},
     async recordedMoment(entry){return loadRecordedMoment(backend.driver,loaded,entry);},
     async history(){return unpackLoaded(await backend.store.loadGalaxy(S.galaxyId,{history:true}));},
-    async claimSnapshot(holder){return !readOnly && !document.hidden && backend.store.claimSnapshotLease(S.galaxyId,holder);},
+    async claimSnapshot(holder){return !readOnly && !document.hidden && backend.signedIn?.()!==false && backend.store.claimSnapshotLease(S.galaxyId,holder);},
     async publishSnapshot(snapshot){return !readOnly && !document.hidden && backend.store.publishSnapshot(S.galaxyId,snapshot);},
     async save(){return false;},async legacy(){return [];},
-    touch(){if(!readOnly&&!document.hidden&&loaded?.galaxy.status==='active'&&member)return backend.store.touch(S.galaxyId).catch(()=>false);},
+    touch(){if(!readOnly&&!document.hidden&&backend.signedIn?.()!==false&&loaded?.galaxy.status==='active'&&member)return backend.store.touch(S.galaxyId).catch(()=>false);},
     now:()=>backend.clock.now(),stop,
   };
   return S;

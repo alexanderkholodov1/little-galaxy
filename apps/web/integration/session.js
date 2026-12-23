@@ -54,5 +54,5 @@ export async function openSession({readOnly=false,admin=false,history=false,gala
 
     verifyLiveSnapshot:history||admin?undefined:verifyLiveSnapshot,
     verifyCheckpoint:history?undefined:verifyCertified});
-  return {store,driver,clock,selection,memberId,restorePlayer,signIn};
+  return {store,driver,clock,selection,memberId,restorePlayer,signIn,signedIn:()=>Boolean(auth.currentUser)};
 }
