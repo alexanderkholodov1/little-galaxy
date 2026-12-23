@@ -45,6 +45,7 @@ jobs:
           path: |
             .tmp/accept-*.json
             .tmp/ui-results
+            .tmp/accept-browser
             .live-safety/evidence
           if-no-files-found: ignore
           retention-days: 7
