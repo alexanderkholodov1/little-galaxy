@@ -34,8 +34,8 @@ for(const profile of [{name:'laptop',width:1280,height:800,rate:1},{name:'phone-
     await scrub.evaluate((el,value)=>{el.value=String(value);el.dispatchEvent(new Event('input',{bubbles:true}));},tick-12);
     await expect(page.locator('body')).toHaveAttribute('data-tick',String(tick-12));await expect(page.locator('#countN')).toHaveText('0');
     await page.locator(`#replaySpeed [data-speed="${speed}"]`).click();start=performance.now();await page.locator('#replayPlay').click();
-    // GitHub draws without a graphics card: the first launch at 0.25x took 2012, 2035 and over 2000 ms with the same
-    // playback code (2026-12-22). showcase-timings.json keeps the measured time.
+    // GitHub draws without a graphics card, and the poll looks again only about once a second: with 2 s the same playback
+    // code passed and failed by chance (2026-12-22). showcase-timings.json keeps the time of each run.
     await expect.poll(async()=>Number(await page.locator('body').getAttribute('data-sequence')),{timeout:5000}).toBeGreaterThanOrEqual(1);
     timings.launches.push({speed,ms:performance.now()-start});await page.locator('#replayPlay').click();
    }

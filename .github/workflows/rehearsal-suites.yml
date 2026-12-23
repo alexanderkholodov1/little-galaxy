@@ -3,6 +3,8 @@ name: Rehearsal suites
 on:
   push:
     branches: ['rehearsal/**']
+  pull_request:
+    branches: [main]
 permissions:
   contents: read
 jobs:

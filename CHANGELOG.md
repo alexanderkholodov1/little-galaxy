@@ -47,7 +47,7 @@
   timelapse speeds are at least 44px wide on phones. Settings shows the version that is running.
 - A link to a galaxy that does not exist offers the way to the Open Galaxy. A timelapse taken back to before
   the system on screen existed shows the whole galaxy instead of empty space.
-- `rehearsal/**` branches also run the rules, interface, live-deploy and acceptance suites on GitHub.
+- `rehearsal/**` branches and pull requests to `main` also run the rules, interface, live-deploy and acceptance suites on GitHub.
 - CI and the release run on Ubuntu 24.04 (Playwright's Chromium does not support the
   newer `ubuntu-latest` image).
 
