@@ -66,3 +66,16 @@ it('waits for persisted authentication and ignores a visitor anonymous session',
  expect(state.auth.authStateReady).toHaveBeenCalled();
  expect(state.open).not.toHaveBeenCalled();
 });
+it('never keeps a galaxy list that was asked for before a new galaxy was created',async()=>{
+ state.auth.currentUser={...google,uid:'keeper'};
+ let answerFirst;const before=[],after=[{id:'new',name:'New',status:'draft'}];
+ const listGalaxies=vi.fn().mockImplementationOnce(()=>new Promise(resolve=>{answerFirst=()=>resolve(before);})).mockResolvedValue(after);
+ const {createGalaxyStore}=await import('@little-galaxy/shared');
+ createGalaxyStore.mockReturnValue({loadGalaxy:vi.fn().mockResolvedValue({galaxy:{},head:{},actions:[],genesis:[]})});
+ state.open.mockResolvedValue({driver:{get:vi.fn().mockResolvedValue(null)},selection:{},clock:{now:()=>0},store:{listGalaxies,admin:{create:vi.fn()}}});
+ const store=createAdminStore();await store.resume();
+ const travelling=store.listGalaxies();
+ await store.createGalaxy({name:'New'});
+ answerFirst();await travelling;
+ expect((await store.listGalaxies()).map(g=>g.id)).toEqual(['new']);
+});

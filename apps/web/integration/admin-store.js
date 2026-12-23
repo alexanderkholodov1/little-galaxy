@@ -26,12 +26,16 @@ export function summarizeMembers(members,now,galaxyId){
 export function createAdminStore(){
   const provider=new GoogleAuthProvider();
   let backend=null,galaxies=null,certifier=null,stopCertifying=()=>{};const worlds=new Map(),exports=new Map();
-  const clear=()=>{galaxies=null;worlds.clear();};
+  // A read that was already travelling when a change emptied these answers with the past: it is shown once, never kept.
+  let changes=0;
+  const clear=()=>{changes++;galaxies=null;worlds.clear();};
   const full=async id=>{
     if(!worlds.has(id)){
       // Full history is required for an independently restorable export, even after certification.
       const reader=createGalaxyStore(backend.driver,{uid:auth.currentUser.uid,memberId:backend.memberId,now:backend.clock.now,admin:true});
-      worlds.set(id,await reader.loadGalaxy(id));
+      const asked=changes,loaded=await reader.loadGalaxy(id);
+      if(asked!==changes)return loaded;
+      worlds.set(id,loaded);
     }
     return worlds.get(id);
   };
@@ -66,8 +70,9 @@ export function createAdminStore(){
     async signOut(){stopCertifying();backend=null;certifier=null;clear();await signOut(auth);},
     async listGalaxies(){
       if(!backend)throw new Error('Sign in to open the ledger.');
-      if(!galaxies)galaxies=await backend.store.listGalaxies();
-      return Promise.all(galaxies.map(async g=>{
+      let listed=galaxies;
+      if(!listed){const asked=changes;listed=await backend.store.listGalaxies();if(asked===changes)galaxies=listed;}
+      return Promise.all(listed.map(async g=>{
         const loaded=await full(g.id);return {...g,name:displayGalaxyName(g.name,typeof document==='undefined'?'en':document.documentElement.lang),state:g.status==='active'?'open':g.status,lore:g.id,bodies:visitorBodyCount(loaded),players:'—'};
       }));
     },
