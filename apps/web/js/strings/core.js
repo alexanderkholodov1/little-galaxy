@@ -313,6 +313,7 @@ export default {
     'err.busy': 'Hoy hay muchísima gente visitando el cielo. Vuelve a intentarlo más tarde.',
     'err.galaxy': 'No pudimos abrir esta galaxia. Puede que el enlace esté incompleto.',
     'err.open': 'Ir a la Galaxia abierta',
+    'err.retry': 'Volver a intentar',
     'err.webgl': 'Este navegador no tiene WebGL activo; la galaxia necesita 3D.',
   },
 
@@ -610,6 +611,7 @@ export default {
     'err.busy': 'So many people are visiting the sky today. Please try again later.',
     'err.galaxy': 'We couldn’t open this galaxy. The link may be incomplete.',
     'err.open': 'Go to the Open Galaxy',
+    'err.retry': 'Try again',
     'err.webgl': 'This browser has no WebGL; the galaxy needs 3D.',
   },
 };

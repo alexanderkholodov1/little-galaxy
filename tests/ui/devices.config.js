@@ -7,4 +7,5 @@ const launchOptions = {
   webkit: {},
 }[engine];
 export default {...base, testMatch: 'devices.spec.js', timeout: 240000, outputDir: '../../.tmp/devices/results',
-  use: {...base.use, browserName: engine, launchOptions, trace: 'off'}};
+  fullyParallel: true, workers: 1,
+  use: {...base.use, browserName: engine, headless: engine !== 'firefox' || !process.env.CI, launchOptions, trace: 'off'}};

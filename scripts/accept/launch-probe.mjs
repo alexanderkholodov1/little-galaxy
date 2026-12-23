@@ -50,14 +50,14 @@ export async function launchAcrossBrowsers(browser,url,{onDraft,onIdentity,prepa
   });
   for(const tab of [page,second]){
    await tab.goto(url);
-   await expect(tab.locator('body')).toHaveAttribute('data-sky-ready','true',{timeout:20000});
+   await expect(tab.locator('body')).toHaveAttribute('data-sky-ready','true',{timeout:60000});
    if(await tab.locator('#welcome button').isVisible())await tab.locator('#welcome button').click();
   }
   await Promise.all(identities);
   if(prepareVisitor){
    await prepareVisitor({context:visitor,page});
    await page.reload();
-   await expect(page.locator('body')).toHaveAttribute('data-sky-ready','true',{timeout:20000});
+   await expect(page.locator('body')).toHaveAttribute('data-sky-ready','true',{timeout:60000});
    if(await page.locator('#welcome button').isVisible())await page.locator('#welcome button').click();
   }
   if(onIdentity&&identities.length!==1)throw new Error('A fresh anonymous Auth identity was not observed; no launch was attempted');

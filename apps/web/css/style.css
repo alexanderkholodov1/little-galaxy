@@ -400,7 +400,8 @@ body.tossing .result{display:none !important}
   background:rgba(36,24,57,.92);box-shadow:inset 0 0 0 1.5px rgba(255,138,91,.55);display:flex;flex-direction:column;max-width:520px;margin:0 auto;bottom:auto;top:50%;transform:translateY(-50%);padding:24px;gap:8px}
 .load-err b{font-family:var(--f-display);font-weight:600;color:var(--brasa-l)}
 .load-err span{font-size:.86rem;color:var(--crema-2)}
-.load-err a{width:fit-content;margin-top:12px;text-decoration:none;border:1px solid color-mix(in srgb,var(--crema) 35%,transparent)}
+.load-err .pill[hidden]{display:none}
+.load-err .pill{width:fit-content;margin-top:12px;text-decoration:none;border:1px solid color-mix(in srgb,var(--crema) 35%,transparent)}
 
 /* ------------------------------------------------------------------ escritorio */
 @media (min-width:900px){
@@ -444,6 +445,12 @@ body.tossing .result{display:none !important}
 @media (max-width:370px){
   .dock{gap:8px}
   .dock .cta{font-size:.92rem;padding-right:16px}
+}
+/* until the sky has arrived its count is not zero: it is unknown */
+body:not([data-sky-ready="true"]) .brand-txt > span{visibility:hidden}
+/* the narrowest phones have no room for a fifth control beside the title or the way back; the language is in settings */
+@media (max-width:350px){
+  .top-actions .lang-switch{display:none}
 }
 @media (max-height:700px) and (max-width:899px){
   .ws-name{top:calc(62px + var(--st))}

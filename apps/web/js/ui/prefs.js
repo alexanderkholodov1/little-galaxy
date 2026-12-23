@@ -275,7 +275,8 @@ export function createPrefsPanel({t:tt, onLang, getLang, setLang, glass, root = 
       ? (pl.anonymous ? t('prefs.you.msg', {name:t('player.anon')}) : t('prefs.you.msg', {name:pl.name}))
       : t('prefs.you.none');
     youBtn.textContent = t('prefs.change');
-    foot.textContent = `Little Galaxy · v${version}`;
+    const release = document.createElement('span'); release.style.display = 'inline-block'; release.textContent = `v${version}`;
+    foot.replaceChildren('Little Galaxy · ', release);
   }
 
   /* ---------------------------------------------- abrir / cerrar */

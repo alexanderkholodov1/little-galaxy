@@ -240,6 +240,7 @@
   <b data-i18n="err.title">El cielo no pudo encenderse</b>
   <span id="loadErrTxt" data-i18n="err.cdn">No se pudieron cargar los recursos del cielo. Revisa la conexión y recarga.</span>
   <a class="pill" id="loadErrOpen" href="./" data-i18n="err.open" hidden>Ir a la Galaxia abierta</a>
+  <button class="pill" id="loadErrRetry" type="button" data-i18n="err.retry" onclick="location.reload()">Volver a intentar</button>
 </div>
 
 <script>
@@ -253,7 +254,7 @@
       var m = document.getElementById('loadErrTxt');
       if(reason === 'boot'){ m.textContent = 'Algo se detuvo al arrancar. Recarga para intentarlo de nuevo.'; m.setAttribute('data-i18n', 'err.boot'); }
       if(reason === 'busy'){ m.textContent = 'Hoy hay muchísima gente visitando el cielo. Vuelve a intentarlo más tarde.'; m.setAttribute('data-i18n', 'err.busy'); }
-      if(reason === 'webgl'){ m.textContent = 'Este navegador no tiene WebGL activo; la galaxia necesita 3D.'; m.setAttribute('data-i18n', 'err.webgl'); }
+      if(reason === 'webgl'){ m.textContent = 'Este navegador no tiene WebGL activo; la galaxia necesita 3D.'; m.setAttribute('data-i18n', 'err.webgl'); document.getElementById('loadErrRetry').hidden = true; }
       if(reason === 'galaxy'){ m.textContent = 'No pudimos abrir esta galaxia. Puede que el enlace esté incompleto.'; m.setAttribute('data-i18n', 'err.galaxy'); document.getElementById('loadErrOpen').hidden = false; }
       if(window.__FOG_T) window.__FOG_T(e);
     };

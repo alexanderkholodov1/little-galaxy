@@ -208,7 +208,9 @@ for(const profile of profiles)for(const lang of ['en','es']){
 }
 // A commit body and its response are Firestore REST JSON; read the launch's own stamp and the server's commit time.
 function launchCommit(body,response){
- const write=JSON.parse(body).writes.find(w=>/\/actions\/[^/]+$/u.test(w.update?.name??'')).update.fields;
+ const write=JSON.parse(body).writes.find(w=>/\/actions\/[^/]+$/u.test(w.update?.name??''))?.update.fields;
+ // A repeated launch finds its body already in the sky: the commit only verifies it and writes nothing.
+ if(!write)return {repeated:true};
  return {acceptedAt:Number(write.acceptedAt.integerValue),effectiveTick:Number(write.intent.mapValue.fields.effectiveTick.integerValue),commitTime:response.commitTime?Date.parse(response.commitTime):null};
 }
 test('3 a phone at 6× CPU lands a launch whose commit reaches the server six seconds late, and is told when a launch is refused',async({browser})=>{

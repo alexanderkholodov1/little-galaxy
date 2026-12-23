@@ -6,7 +6,7 @@ import {localOnly} from './admin-helper.js';
 import {expectLayout} from './layout-geometry.js';
 
 const engine = process.env.GALAXY_ENGINE || 'chromium';
-const sizes = [[320, 568], [390, 844], [844, 390], [768, 1024], [1024, 768], [1366, 657], [1920, 1080], [2560, 1440], [3440, 1440], [3840, 2160]];
+const sizes = [[320, 568], [360, 740], [390, 844], [844, 390], [768, 1024], [1024, 768], [1366, 657], [1920, 1080], [2560, 1440], [3440, 1440], [3840, 2160]];
 let recorded;
 test.beforeAll(async () => { recorded = await seedRecordedSky(); });
 
@@ -31,6 +31,7 @@ for (const [index, [width, height]] of sizes.entries()) {
         };
         await page.goto(`/little-galaxy/?galaxy=${id}&lang=${lang}`);
         await expect(page.locator('body')).toHaveAttribute('data-sky-ready', 'true', {timeout: 90000});
+        await expect(page.locator('#veil')).toHaveClass(/is-done/, {timeout: 90000});
         await look('title');
         await enter(page);
         await look('home');
@@ -52,11 +53,13 @@ for (const [index, [width, height]] of sizes.entries()) {
         await look('pad');
         await page.goto(`/little-galaxy/?galaxy=${recorded.id}&lang=${lang}`);
         await expect(page.locator('body')).toHaveAttribute('data-sky-ready', 'true', {timeout: 90000});
+        await expect(page.locator('#veil')).toHaveClass(/is-done/, {timeout: 90000});
         await enter(page);
         await look('fair');
         await page.locator('#openTimelapse').click();
         await expect(page.locator('body')).toHaveAttribute('data-replay', 'true');
         await expect(page.locator('body')).toHaveAttribute('data-sky-ready', 'true', {timeout: 90000});
+        await expect(page.locator('#veil')).toHaveClass(/is-done/, {timeout: 90000});
         await enter(page);
         await look('timelapse');
         expect(errors).toEqual([]);
