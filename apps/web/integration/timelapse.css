@@ -101,5 +101,10 @@ body[data-recorded="true"][data-zoomed="true"] #btnRecenter,body[data-replay="tr
   #timeRuler p{font-size:.88rem}
   .timeControls,#replaySpeed{gap:6px}
   #replaySpeed{flex-wrap:nowrap}
-  #replaySpeed .chip{min-width:0;padding:0 8px;font-size:.84rem}
+  #replaySpeed .chip{padding:0 8px;font-size:.84rem}
+}
+/* phones: the six speeds share the whole width of one row, each at least 44px wide to tap */
+@media (max-width:600px){
+  #replaySpeed{flex:1 1 100%;flex-wrap:nowrap;gap:4px}
+  #replaySpeed .chip{flex:1 1 44px;min-width:44px;padding:0 2px}
 }

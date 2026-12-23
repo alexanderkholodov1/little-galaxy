@@ -72,7 +72,9 @@ export async function measureLayout(page) {
     const pageControls = [...document.querySelectorAll('button, a[href], input, select, textarea, [tabindex="0"]')]
       .map(el => ({el, box: visibleBox(el)})).filter(item => item.box);
     // A control with no painted face is only as big as its ink. Invisible padding is not a target.
-    const painted = innerWidth > 600 ? [] : pageControls.filter(({el}) => {
+    // A switch is its track: a face drawn around it to fill the target looks like a second button (operator, 2026-12-22).
+    // Its 44px target is still measured by `small`.
+    const painted = innerWidth > 600 ? [] : pageControls.filter(({el}) => el.getAttribute('role') !== 'switch').filter(({el}) => {
       const faced = chrome(el);
       const rect = faced ? el.getBoundingClientRect() : inkBox(el);
       const textOnly = el.tagName !== 'INPUT' && el.tagName !== 'SELECT' && el.tagName !== 'TEXTAREA' && !el.querySelector('svg, img, canvas');

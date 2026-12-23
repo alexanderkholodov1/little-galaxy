@@ -42,6 +42,12 @@
   named by `git describe` from the last release.
 - The title screen shows the galaxy centred behind the title, at a natural perspective; the
   resting view frames the bodies, closer, with the arms reaching past the screen's edges.
+- One design for the controls: the switches in Settings have no circle around them, every back arrow is
+  centred and without a dot, About looks like the buttons beside it, scroll bars follow the theme, and the
+  timelapse speeds are at least 44px wide on phones. Settings shows the version that is running.
+- A link to a galaxy that does not exist offers the way to the Open Galaxy. A timelapse taken back to before
+  the system on screen existed shows the whole galaxy instead of empty space.
+- `rehearsal/**` branches also run the rules, interface, live-deploy and acceptance suites on GitHub.
 - CI and the release run on Ubuntu 24.04 (Playwright's Chromium does not support the
   newer `ubuntu-latest` image).
 
