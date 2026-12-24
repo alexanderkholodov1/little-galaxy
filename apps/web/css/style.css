@@ -403,8 +403,10 @@ body.tossing .result{display:none !important}
 .load-err .pill[hidden]{display:none}
 .load-err .pill{width:fit-content;margin-top:12px;text-decoration:none;border:1px solid color-mix(in srgb,var(--crema) 35%,transparent)}
 
-/* the way to the pad stays in sight however short the window is; the controls scroll behind it */
-.sheet .cta-wide{position:sticky;bottom:0;z-index:2;flex-shrink:0}
+/* the way to the pad stays in sight however short the window is: the controls scroll, not the whole sheet */
+#wsSheet{overflow:hidden}
+#wsSheet .ctls{flex:0 1 auto;overflow-y:auto;overscroll-behavior:contain}
+#wsSheet .cta-wide{flex-shrink:0}
 
 /* ------------------------------------------------------------------ escritorio */
 @media (min-width:900px){
@@ -461,6 +463,17 @@ body:not([data-sky-ready="true"]) .brand-txt > span{visibility:hidden}
   .tchip{height:54px;width:60px}
   .tchip svg{width:24px;height:24px}
   .ctl{min-height:42px}
+}
+
+/* a phone on its side: the controls go beside the body instead of over it */
+@media (max-height:500px) and (min-width:600px){
+  #wsSheet{left:auto;right:calc(10px + env(safe-area-inset-right));top:calc(66px + var(--st));bottom:auto;width:min(380px,48vw);max-height:calc(100% - 76px - var(--st) - var(--sb));padding:10px;gap:8px}
+  #wsSheet .types{flex-wrap:nowrap;overflow-x:auto}
+  #wsSheet .tchip{flex:0 0 60px;width:60px;height:50px}
+  #wsSheet .cta-wide{height:48px}
+  #wsSheet .cta-wide .cta-orb{width:36px;height:36px;flex-basis:36px}
+  .ws-name{top:calc(62px + var(--st));right:min(400px,50vw)}
+  .ws-hint{top:auto;bottom:calc(8px + var(--sb));left:0;right:min(400px,50vw)}
 }
 
 /* ------------------------------------------------------------------ movimiento reducido: calma */
