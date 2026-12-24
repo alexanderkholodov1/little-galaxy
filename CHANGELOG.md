@@ -4,6 +4,9 @@
 
 - Fixed a problem where no throw could stay in orbit on the side of a star that faces a heavier neighbour; from the
   Campfire this could be every throw. A launch now starts where its own star keeps it (`integration/launch-point.js`).
+- Fixed a problem where launches were refused when several people launched at the same moment. They now wait their turn: 50
+  simultaneous launches, all accepted on the local emulators (`scripts/load-launches.mjs`), where 22 of 25 were refused before.
+- Fixed a problem where a throw exactly along an axis was refused.
 - A star keeps a limited number of bodies. The launch and its result now say when a star has them all and that the body
   will move to another, the list of systems shows which have room, and a visitor who chose no star starts at one with room.
 - The button that takes a body to the launch pad stays in sight in short windows.

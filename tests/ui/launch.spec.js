@@ -1,4 +1,4 @@
-/* global document, window, Event, requestAnimationFrame */
+/* global document, window, requestAnimationFrame */
 // From the title to a body in orbit, on the windows where it once could not be done: a low laptop window hid the way to
 // the pad, and from the Campfire no throw could stay.
 import {expect,test} from '@playwright/test';
