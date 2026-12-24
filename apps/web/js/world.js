@@ -2,6 +2,8 @@
 // viven en la misma escena. Pasar de una pantalla a otra es mover la cámara, nunca cortar.
 import * as THREE from 'three';
 import {LAYER, planGalaxy, physicalHosts, placeGalaxy, systemScales, anchorAt, galaxyRadius, mapLocal, unmapLocal, frozenOrbit, laneOffset, armAngle, patternAngle} from '../integration/galactic-layer.js';
+import {publicMaker} from '@little-galaxy/shared';
+import {launchRadius, roomAt, takesRoom} from '../integration/launch-point.js';
 import {restoreCoordinates} from '../integration/replay-coordinates.js';
 import {Sim, predict, elements, propagate} from './sim/index.js';
 import {Body, GALAXY_SCALE, TYPE_INFO, glowTex, raysTex, sprite, NOISE, mulberry} from './bodies.js';
@@ -778,7 +780,7 @@ export function createWorld(canvas, opts = {}){
     const scale = GALAXY_SCALE*(TYPE_SCALE[design.type] ?? 1)*(toy && design.meteor ? 0.5 : 1);
     body.root.scale.setScalar(scale0 || scale);
     body.scaleNow = 1;
-    const e = {id:sb.id, body, sb, design:{...body.d}, name, mine, born, maker, toy, scaleGoal:scale, scaleBase:scale0 || scale,
+    const e = {id:sb.id, body, sb, design:{...body.d}, name, mine, born, maker:publicMaker(maker), toy, scaleGoal:scale, scaleBase:scale0 || scale,
       dieAt: toy && life ? W.t + life : 0, dying:0,
       trail:{buf:new Float32Array(TRAIL_K*3), n:0, head:0, acc:0}};
     if(sb.comet) body.setComet(true);   // R8: la simulación decide quién puede ser cometa
@@ -977,15 +979,26 @@ export function createWorld(canvas, opts = {}){
     return plan.anchors.map(a => {
       const e = W.entries.find(x => x.id === a.id);
       let members = 0; for(const [id, anchor] of plan.anchorOf) if(anchor === a.id && id !== a.id && W.entries.some(x => x.id === id && !x.toy)) members++;
-      return {id:a.id, p:anchorDisplay(a.id, new THREE.Vector3()).toArray(), members, fire:a.kind === 'fogon', names:e ? [e.name] : [], nursery:!!e?.nursery, kinds:[a.kind]};
+      return {id:a.id, p:anchorDisplay(a.id, new THREE.Vector3()).toArray(), members, fire:a.kind === 'fogon', names:e ? [e.name] : [], nursery:e?.nursery ?? 0, room:roomOf(a.id), kinds:[a.kind]};
     });
+  }
+  // How many more bodies a star keeps for good (launch-point.js); a galaxy that cannot be launched into has no use for it.
+  function roomOf(id){
+    const host = sim.systems.find(s => s.prim.includes(id));
+    return host ? roomAt(sim, host) : 0;
+  }
+  // the star of the launch on the pad: is it the fire, and is it too full to keep a body of this type?
+  function launchStar(type){
+    const id = launchFrame.anchor ?? plan.fireId;
+    return {fire:id === plan.fireId, full:takesRoom(type) && !roomOf(id)};
   }
   function flyToSystem(id){
     if(!plan.byId.has(id)) return;
     homeAuto = false;
     flyTo(systemView(id), RM ? 0.4 : 2);
   }
-  // the system a visitor launches from: the one they are looking at, or the fire
+  // the system a visitor launches from: the one they are looking at; if they chose none, the fire, or the star nearest
+  // to it that still has room when the fire has all its bodies
   function chooseFrame(){
     const v = galaxyView && W.mode === 'workshop' ? galaxyView : {target:rig.goal.target, track:rig.track};
     if(v.track !== null && v.track !== undefined && plan.byId.has(v.track)){ launchFrame.anchor = v.track; return; }
@@ -993,6 +1006,9 @@ export function createWorld(canvas, opts = {}){
     const q = new THREE.Vector3();
     if(v.target.length() > LAYER.innerRadius*0.5){
       for(const a of plan.anchors){ const dd = anchorDisplay(a.id, q).distanceTo(v.target); if(dd < d){ d = dd; best = a.id; } }
+    } else if(best !== undefined && best !== null && !roomOf(best)){
+      const fire = anchorDisplay(best, new THREE.Vector3());
+      for(const a of plan.anchors){ const dd = anchorDisplay(a.id, q).distanceTo(fire); if(dd < d && roomOf(a.id)){ d = dd; best = a.id; } }
     }
     launchFrame.anchor = best;
   }
@@ -1295,7 +1311,7 @@ export function createWorld(canvas, opts = {}){
       W.benchBody.squash(.35);
       sparks(W.benchBody.root.position, '#fff1de', 22, 2.4);
     } else {
-      W.benchBody.squash(.12);
+      W.benchBody.squash(.12, undefined, true);
     }
     return kind;
   }
@@ -1443,7 +1459,7 @@ export function createWorld(canvas, opts = {}){
     unmapLocal([_ap.x, 0, _ap.z], k, _lo);
     let r = Math.hypot(_lo[0], _lo[2]);
     if(r < 1e-3){ const {fwd} = planeBasis(); _lo[0] = -fwd.x; _lo[2] = -fwd.z; r = 1; }
-    const rr = clamp(r, LAUNCH_RMIN, Math.min(LAUNCH_RMAX, 0.92*LAYER.systemRadius/k));
+    const rr = launchRadius(sim, launchHost(), _lo[0], _lo[2], Math.min(LAUNCH_RMAX, 0.92*LAYER.systemRadius/k), LAUNCH_RMIN);
     return out.set(_lo[0]/r*rr, 0, _lo[2]/r*rr);
   }
   function launchHost(){
@@ -1999,7 +2015,7 @@ export function createWorld(canvas, opts = {}){
       it.id = e.id;
       it.text = m && m.name ? m.name : '';
       it.anon = !m || !!m.anon || !m.name;
-      it.nursery = !!e.nursery;
+      it.nursery = e.nursery || 0;
       it.x = pr.x; it.y = pr.y;
       it.depth = clamp((dist - 4)/(rig.lim.dMax*1.4), 0, 1);
       it.radius = dist > near ? pxRadius(pos, e.body.visR) : 0;
@@ -2028,7 +2044,7 @@ export function createWorld(canvas, opts = {}){
     freeBand: () => ({...W.band, vh:W.vh}),
     cameraState:()=>({az:rig.az,el:rig.el,dist:rig.dist,goal:{az:rig.goal.az,el:rig.goal.el,dist:rig.goal.dist},shift:{...rig.shift},band:{...W.band},mode:W.mode,homeAuto,home:views().home.dist}),
     applySharedState, completeSharedLaunch, failSharedLaunch,
-    addEntry, removeEntry, orbitOf, systemsInfo, flyToSystem, serialize, loadGalaxy, setBenchDesign, moveBenchToPad, moveBenchBack, startAurora, sparks, warm,
+    addEntry, removeEntry, orbitOf, systemsInfo, launchStar, flyToSystem, serialize, loadGalaxy, setBenchDesign, moveBenchToPad, moveBenchBack, startAurora, sparks, warm,
     enterToss, exitToss, loadToy,
     paintSky, setMotion, setQuality, labelItems,
     // para las pruebas (tools/): poner la cámara en un ángulo y una distancia exactos

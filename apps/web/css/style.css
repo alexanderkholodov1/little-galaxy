@@ -403,6 +403,9 @@ body.tossing .result{display:none !important}
 .load-err .pill[hidden]{display:none}
 .load-err .pill{width:fit-content;margin-top:12px;text-decoration:none;border:1px solid color-mix(in srgb,var(--crema) 35%,transparent)}
 
+/* the way to the pad stays in sight however short the window is; the controls scroll behind it */
+.sheet .cta-wide{position:sticky;bottom:0;z-index:2;flex-shrink:0}
+
 /* ------------------------------------------------------------------ escritorio */
 @media (min-width:900px){
   .topbar{top:22px;left:28px;right:28px}
@@ -503,6 +506,7 @@ html[data-motion="reduce"] *,html[data-motion="reduce"] *::before,html[data-moti
 /* welcome: one calm moment over the live galaxy; its tap is the gesture that lets the music start */
 .welcome{position:fixed;inset:0;z-index:19;display:grid;place-items:center;padding:24px;
   background:radial-gradient(90% 70% at 50% 42%,rgba(10,8,24,.18) 0%,rgba(10,8,24,.62) 100%);transition:opacity .6s var(--inout),visibility .6s}
+.welcome:focus{outline:none}
 .welcome.gone{opacity:0;visibility:hidden;pointer-events:none}
 .welcome-in{display:flex;flex-direction:column;align-items:center;text-align:center;width:100%;max-width:min(100%,760px)}
 .welcome .splash-line{margin:24px 0 48px;max-width:32ch;line-height:1.5}

@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.1.1 — in preparation
+
+- Fixed a problem where no throw could stay in orbit on the side of a star that faces a heavier neighbour; from the
+  Campfire this could be every throw. A launch now starts where its own star keeps it (`integration/launch-point.js`).
+- A star keeps a limited number of bodies. The launch and its result now say when a star has them all and that the body
+  will move to another, the list of systems shows which have room, and a visitor who chose no star starts at one with room.
+- The button that takes a body to the launch pad stays in sight in short windows.
+- Public nicknames refuse a wider vocabulary in Spanish and English, also when it is disguised. A name already saved that
+  uses it is shown as anonymous (`packages/shared/src/rude.ts`).
+- Stars that lit on their own are numbered, so they can be told apart.
+- The link to the fair no longer reads as an event still to come.
+- Fixed a problem where a body stretched too much while its size changed.
+- Fixed a problem where the title screen's button opened with a focus ring.
+- Development: the local emulators open no window on Windows (`scripts/quiet-java.mjs`).
+- The simulation and the live kernel are the same as in 1.1.0: no body moves with this version.
+
 ## 1.1.0 — the public release: a galaxy of many solar systems, a readable fair and its timelapse, 2026-12-21
 
 - The shared galaxy's simulation (a new live kernel, `proto4`). Each star keeps a family

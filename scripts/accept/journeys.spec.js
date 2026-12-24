@@ -143,7 +143,7 @@ for(const profile of profiles)for(const lang of ['en','es']){
    await expect(page.locator('body')).toHaveAttribute('data-sequence',String(before+1));
    await expect(second.locator('body')).toHaveAttribute('data-sequence',String(before+1));
    await expect(page.locator('#countN')).toHaveText(String(visibleBefore+1));await clean(page);await clean(second);
-   await expect(second.locator('#galaxyVisits a')).toContainText([lang==='es'?'Visita la feria Be A Dragon 2026 en la Universidad San Francisco de Quito':'Visit the Be A Dragon 2026 fair at Universidad San Francisco de Quito']);
+   await expect(second.locator('#galaxyVisits a')).toContainText([lang==='es'?'Mira la galaxia que se hizo en la feria Be A Dragon 2026':'See the galaxy made at the Be A Dragon 2026 fair']);
    await screenshot(second,`observer-from-${profile.name}-${lang}`);
   }finally{await context.close();await observer.close();}
  });
