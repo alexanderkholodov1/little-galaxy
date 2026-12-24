@@ -455,7 +455,7 @@ body.tossing .result{display:none !important}
 body:not([data-sky-ready="true"]) .brand-txt > span{visibility:hidden}
 /* the narrowest phones have no room for a fifth control beside the title or the way back; the language is in settings */
 @media (max-width:350px){
-  .top-actions .lang-switch{display:none}
+  body:not([data-replay="true"]) .top-actions .lang-switch{display:none}
 }
 @media (max-height:700px) and (max-width:899px){
   .ws-name{top:calc(62px + var(--st))}
@@ -612,7 +612,7 @@ body[data-small] #btnRecenter{display:none}
 @media (max-width:899px){ .tchip{min-width:74px;width:auto} }
 @media (max-width:599px){
   /* the language is in settings, and the browser already chose it: its place goes to the name of the game */
-  .top-actions .lang-switch{display:none}
+  body:not([data-replay="true"]) .top-actions .lang-switch{display:none}
   .brand-txt > b{font-size:.9375rem;white-space:nowrap}
   .brand-txt > span{max-width:none}
   .home-footer{gap:16px}
@@ -672,7 +672,7 @@ html[data-ui-theme=light] .ctl-tab[aria-selected="true"]{color:#fff8ec}
 }
 /* the smallest phones on their side: the header keeps its room, the fair waits on the second row */
 @media (max-height:500px) and (min-width:600px) and (max-width:799px){
-  .top-actions .lang-switch{display:none}
+  body:not([data-replay="true"]) .top-actions .lang-switch{display:none}
   .aim{max-width:min(320px,46vw)}
   .home-footer #galaxyVisits{position:fixed;top:calc(66px + var(--st));right:calc(14px + env(safe-area-inset-right));bottom:auto;max-width:250px}
   body[data-recorded="true"] .home-footer #galaxyVisits{right:auto;max-width:none}

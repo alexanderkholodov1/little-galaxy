@@ -61,6 +61,12 @@ async function screenshotThemes(page,name){
  }
 }
 async function clean(page){await expect(page.locator('#toasts')).toHaveText('');await expect(page.locator('body')).not.toContainText('Unsupported simulation kernel');}
+// A phone changes the language in settings: its header has no room for the switch.
+async function chooseLanguage(page,to){
+ if(await page.locator('#langSwitch').isVisible()){await page.locator('#langSwitch').click();return;}
+ await page.locator('#btnPrefs').click();await page.locator(`.pu-panel .pu-chip[data-v="${to}"]`).click();
+ await page.locator('.pu-panel .x-btn').click();await expect(page.locator('.pu-panel')).toBeHidden();
+}
 async function authorReachable(page,name){
  await page.locator('#btnCredits').click();await expect(page.locator('#credits')).toBeVisible();
  await screenshot(page,name);
@@ -162,11 +168,11 @@ for(const profile of profiles)for(const lang of ['en','es']){
    await clean(page);await page.locator('#aboutRecordedGalaxy').click();await expect(page.locator('#recordInformation')).toBeVisible();await screenshotThemes(page,`fair-info-${profile.name}-${lang}`);await page.keyboard.press('Escape');await expect(page.locator('#recordInformation')).not.toBeVisible();await screenshotThemes(page,`fair-${profile.name}-${lang}`);
    await check('fair author is reachable',()=>authorReachable(page,`fair-author-${profile.name}-${lang}`));
    await check('record navigation follows the selected language',async()=>{
-    const other=lang==='es'?'en':'es';await page.locator('#langSwitch').click();
+    const other=lang==='es'?'en':'es';await chooseLanguage(page,other);
     await expect(page.locator('html')).toHaveAttribute('lang',other);
     await expect(page.locator('#openTimelapse')).toHaveAttribute('href',new RegExp(`lang=${other}(?:&|$)`,'u'));
     await expect(page.locator('#backToSandbox')).toHaveAccessibleName(other==='es'?'Volver a la Galaxia abierta para crear un astro':'Back to the Open Galaxy to create a body');
-    await page.locator('#langSwitch').click();await expect(page.locator('html')).toHaveAttribute('lang',lang);
+    await chooseLanguage(page,lang);await expect(page.locator('html')).toHaveAttribute('lang',lang);
     await expect(page.locator('#openTimelapse')).toHaveAttribute('href',new RegExp(`lang=${lang}(?:&|$)`,'u'));
    });
    await expect(page.locator('#backToSandbox')).toHaveAttribute('aria-label', lang==='es'?'Volver a la Galaxia abierta para crear un astro':'Back to the Open Galaxy to create a body');
