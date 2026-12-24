@@ -106,6 +106,24 @@ export async function measureLayout(page) {
         if (tops.size > 1) splitWords.push(match[0]);
       }
     }
+    // A panel's own heading and words against the panel's own ground, when it paints one that hides the sky.
+    const rgba = color => (/rgba?\(([^)]+)\)/u.exec(color)?.[1] ?? '0,0,0,0').split(/[\s,/]+/u).filter(Boolean).map(Number);
+    const light = ([r, g, b]) => [r, g, b].map(v => v / 255).map(v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+      .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+    const dimWords = [];
+    for (const panel of document.querySelectorAll('.glass')) {
+      if (!visibleBox(panel)) continue;
+      const style = getComputedStyle(panel);
+      const stops = style.backgroundImage.startsWith('linear-gradient') ? style.backgroundImage.match(/rgba?\([^)]+\)/gu).map(rgba) : [rgba(style.backgroundColor)];
+      if (stops.some(stop => (stop[3] ?? 1) < 0.85)) continue;
+      for (const el of [panel, ...panel.querySelectorAll('h1, h2, b, p')]) {
+        if (![...el.childNodes].some(node => node.nodeType === 3 && node.textContent.trim()) && el === panel) continue;
+        if (!el.textContent.trim() || !visibleBox(el) || (el !== panel && el.closest('button, a'))) continue;
+        const ink = light(rgba(getComputedStyle(el).color));
+        const ratio = Math.min(...stops.map(light).map(ground => (Math.max(ink, ground) + 0.05) / (Math.min(ink, ground) + 0.05)));
+        if (ratio < 4.5) dimWords.push(`${name(el)} ${ratio.toFixed(1)}`);
+      }
+    }
     const dialogHits = [];
     for (const dialog of document.querySelectorAll('dialog[open]')) {
       const box = dialog.getBoundingClientRect();
@@ -127,6 +145,7 @@ export async function measureLayout(page) {
       noticeIntersections: noteBox ? controls.filter(({el, box}) => !note.contains(el) && intersects(noteBox, box)).map(({el}) => name(el)) : [],
       brokenWords,
       splitWords,
+      dimWords,
       dialogHits,
       controls: controls.length,
     };
@@ -144,6 +163,7 @@ export async function expectLayout(page, state) {
   expect(layout.noticeIntersections, `${state}: notice intersects controls`).toEqual([]);
   expect(layout.brokenWords, `${state}: a title word wraps across lines`).toEqual([]);
   expect(layout.splitWords, `${state}: a visible label breaks inside a word`).toEqual([]);
+  expect(layout.dimWords, `${state}: words that do not stand out from their panel`).toEqual([]);
   expect(layout.dialogHits, `${state}: a dialog collides with the page`).toEqual([]);
   return layout;
 }

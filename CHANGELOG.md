@@ -18,6 +18,14 @@
 - Fixed a problem where the title screen's button opened with a focus ring.
 - Fixed a problem where the result of an earlier launch could appear over a new one.
 - The sound is louder at every volume, with a limiter that keeps it from distorting.
+- On a phone the galaxy opens on one system seen up close: its planets measure from 8 to 16 pixels across, where 1.1.0 drew them
+  at about 2. A button and a pinch show the whole galaxy and come back. The timelapse and the booth still show all of it.
+- Phones, upright and on their side, down to 320 pixels wide: no control or panel covers another, no text is under 13 pixels,
+  names keep clear of the controls, and the workshop's body stands in the room its controls leave.
+- A body whose card is open stands beside the card instead of behind it, and the camera moves with it.
+- Fixed a problem where the trails behind the bodies shook, and drew spikes on slow devices.
+- Fixed a problem where a body saved without a name showed an internal identifier.
+- Development: the device tests measure the size of the bodies on phones and the contrast of the panels.
 - On a phone on its side, the workshop's controls sit beside the body instead of over it.
 - Development: the local emulators open no window on Windows (`scripts/quiet-java.mjs`).
 - The simulation and the live kernel are the same as in 1.1.0: no body moves with this version.

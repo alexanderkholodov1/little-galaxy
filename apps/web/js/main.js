@@ -221,10 +221,14 @@ async function boot(){
     for(const el of document.querySelectorAll('#hud button, #hud .cta, #hud .pill, #hud .chip, .glass')){
       const r = el.getBoundingClientRect();
       // a tall element is a card or dialog over the galaxy, unless it is a sheet anchored to the bottom edge
-      if(r.width < 1 || r.height < 1 || (r.height > h*0.32 && r.bottom < h - 1)) continue;
+      if(r.width < 1 || r.height < 1 || (r.height > h*0.32 && r.bottom < h - 1 && el.id !== 'focusCard')) continue;
       // a body's card or the About panel sits over the galaxy; framing around it zoomed the whole galaxy far out
-      if(el.closest('#credits') || (el.closest('#focusCard') && !world.isSmall())) continue;
-      if(el.id === 'focusCard'){ if(w > h) left = Math.max(left, r.right); else bottom = Math.min(bottom, r.top); continue; }
+      if(el.closest('#credits')) continue;
+      // the camera stands on that body: it keeps to the room beside the card, or above it
+      if(el.closest('#focusCard')){
+        if(el.id === 'focusCard'){ if(r.right < w*0.6) left = Math.max(left, r.right); else bottom = Math.min(bottom, r.top); }
+        continue;
+      }
       // the title screen floats over the galaxy, which fills the whole screen behind it
       if(el.closest('#welcome')) continue;
       if(el.checkVisibility && !el.checkVisibility({opacityProperty:true, visibilityProperty:true})) continue;
@@ -338,6 +342,7 @@ function updateCount(){
 }
 
 function openFocus(e){
+  closeSystems();
   S.focus = e;
   const card = $('#focusCard');
   const mine = e.mine;
@@ -361,6 +366,7 @@ function openFocus(e){
 const bodyName = (name, type) => !name || /^\w+ · [0-9a-f]{8}$/.test(name) ? t(`type.${type}.label`) : name;
 const nurseryName = n => t('labels.nursery', {n}).replace(/^./u, c => c.toUpperCase());
 function openFire(){
+  closeSystems();
   S.focus = 'fire';
   const card = $('#focusCard');
   $('#focusKind').textContent = t('focus.fire.kind'); $('#focusKind').classList.remove('mine', 'toy');
@@ -1017,6 +1023,7 @@ function updateSystems(force){
   else if($('#sysList') && !$('#sysList').hidden) fillSystems(list, force);
 }
 function openSystems(){
+  if(S.focus) closeFocus();
   let panel = $('#sysList');
   if(!panel){
     panel = document.createElement('div'); panel.id = 'sysList'; panel.className = 'glass sys-list'; panel.setAttribute('role', 'dialog');

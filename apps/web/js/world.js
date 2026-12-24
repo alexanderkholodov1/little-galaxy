@@ -635,11 +635,12 @@ export function createWorld(canvas, opts = {}){
   W.band = {top:0.1, bottom:0.8, x:0.5};
   // The page reports the band as its chrome changes (main.js); read twice a second, never every frame.
   let bandProbe = null, bandAge = 1;
+  const followed = {body:null, p:new THREE.Vector3()};
   function readBand(dt){
     if(!bandProbe || (bandAge += dt) < 0.5) return;
     bandAge = 0;
     const b = bandProbe();
-    if(b && b.bottom - b.top > (W.mode === 'workshop' ? 0.05 : 0.2)) W.band = {x:0.5, ...b};
+    if(b && b.bottom - b.top > (W.mode === 'workshop' || rig.follow ? 0.05 : 0.2)) W.band = {x:0.5, ...b};
   }
   function bandShift(){ return -((W.band.top + W.band.bottom)/2 - 0.5); }
   // A small screen rests on one system (phone-view.js) until the visitor asks for the whole galaxy; a timelapse and the
@@ -757,6 +758,9 @@ export function createWorld(canvas, opts = {}){
     } else {
       if(rig.follow){
         const fp = rig.follow.root.position;
+        // the camera moves with the body and only closes the gap to it: chasing alone, it always trailed behind
+        if(followed.body === rig.follow){ _kp.subVectors(fp, followed.p); rig.goal.target.add(_kp); rig.target.add(_kp); }
+        followed.body = rig.follow; followed.p.copy(fp);
         rig.goal.target.lerp(fp, 1 - Math.exp(-dt*3));
       }
       // recién lanzado: durante 2 s la cámara lo mantiene en cuadro (sin centrarlo), después devuelve el control
@@ -1006,7 +1010,7 @@ export function createWorld(canvas, opts = {}){
       rig.shiftGoal.y = v.shift.y;
     }
     // the body whose card is open stands in the room the card leaves
-    if(rig.follow && W.mode === 'home' && W.small()) rig.shiftGoal = {x:0.5 - W.band.x, y:bandShift()};
+    if(rig.follow && W.mode === 'home' && !W.replay) rig.shiftGoal = {x:0.5 - W.band.x, y:bandShift()};
     void followSys;
   }
   function systemsInfo(){
@@ -1772,7 +1776,7 @@ export function createWorld(canvas, opts = {}){
   }
   function focus(e){
     followSys = null;
-    if(!e){ rig.follow = null; return; }
+    if(!e){ rig.follow = null; followed.body = null; return; }
     rig.follow = e.body;
     rig.goal.dist = clamp(Math.max(9, e.body.visR*24), rig.lim.dMin, Math.max(rig.goal.dist*0.8, 12));
     rig.goal.el = clamp(rig.goal.el, 0.35, 0.8);
@@ -1882,7 +1886,6 @@ export function createWorld(canvas, opts = {}){
     // a phone that still struggles at the lowest resolution (see the budget below) redraws the trails every third frame
     // and leaves out what cannot be seen on a body a few pixels wide
     const lean = W.lean, leanTurn = lean && frames % 3 !== 0; leanDt += dt;
-    if(!leanTurn) sampleTrails(leanDt);
     // aurora
     let aurAmp = 0;
     if(aurora){
@@ -2001,7 +2004,9 @@ export function createWorld(canvas, opts = {}){
     burstPts.visible = anyB;
     if(anyB){ burstGeo.attributes.position.needsUpdate = true; burstGeo.attributes.aLife.needsUpdate = true; burstGeo.attributes.aCol.needsUpdate = true; }
 
-    if(!leanTurn){ writeTrails(); leanDt = 0; }
+    // once every body stands where this frame draws it: a point kept from the last frame's place, against this frame's
+    // star, is off by the galaxy's own turn, and a slow phone drew spikes
+    if(!leanTurn){ sampleTrails(leanDt); writeTrails(); leanDt = 0; }
     updatePings(dtRaw);
     readBand(dtRaw);
     updateRig(dt);

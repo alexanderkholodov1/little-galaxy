@@ -1,3 +1,4 @@
+/* global window, innerWidth */
 import {expect, test} from '@playwright/test';
 import {mkdir} from 'node:fs/promises';
 import {enter, seedGalaxy} from './galaxy-fixture.js';
@@ -9,6 +10,13 @@ const engine = process.env.GALAXY_ENGINE || 'chromium';
 const sizes = [[320, 568], [360, 740], [390, 844], [844, 390], [768, 1024], [1024, 768], [1366, 657], [1920, 1080], [2560, 1440], [3440, 1440], [3840, 2160]];
 let recorded;
 test.beforeAll(async () => { recorded = await seedRecordedSky(); });
+
+/** Pixels across the largest body in the free part of the screen, once the camera rests. The fire is not counted. */
+const largestBody = page => page.evaluate(() => {
+  const {discs, band, flying} = window.__galaxyFrame();
+  if (flying) return 0;
+  return Math.max(0, ...discs.filter(d => d.x > 0 && d.x < innerWidth && d.y > band.top*band.vh && d.y < band.bottom*band.vh).map(d => 2*d.r));
+});
 
 for (const [index, [width, height]] of sizes.entries()) {
   // Phones carry the longest texts in the least room: both languages. Elsewhere language and theme alternate.
@@ -60,6 +68,11 @@ for (const [index, [width, height]] of sizes.entries()) {
         await expect(page.locator('#veil')).toHaveClass(/is-done/, {timeout: 90000});
         await enter(page);
         await look('fair');
+        // Version 1.1.0 passed every check above with planets of two pixels on a phone: nothing measured the bodies.
+        if (Math.min(width, height) < 600) {
+          await expect(page.locator('#btnWhole')).toBeVisible();
+          await expect.poll(() => largestBody(page), {message: 'largest body drawn, in pixels across', timeout: 20000}).toBeGreaterThanOrEqual(8);
+        }
         await page.locator('#openTimelapse').click();
         await expect(page.locator('body')).toHaveAttribute('data-replay', 'true');
         await expect(page.locator('body')).toHaveAttribute('data-sky-ready', 'true', {timeout: 90000});

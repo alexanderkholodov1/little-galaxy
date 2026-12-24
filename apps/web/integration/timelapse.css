@@ -129,3 +129,7 @@ body[data-recorded="true"][data-zoomed="true"] #btnRecenter,body[data-replay="tr
   #replayScrub{grid-column:1/-1;margin-top:0}
   body[data-recorded="true"] #galaxyVisits,body[data-replay="true"] #galaxyVisits{top:calc(66px + var(--st))}
 }
+/* the fair on a phone held upright: the button of the whole galaxy stands above the one of the timelapse */
+@media (max-width:599px){
+  body[data-recorded="true"]:not([data-replay="true"]) .home-footer .whole{margin-bottom:80px}
+}
