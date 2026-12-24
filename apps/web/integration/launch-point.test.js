@@ -1,5 +1,6 @@
 import {expect,it} from 'vitest';
 import {Sim} from '../js/sim/index.js';
+import {Sim as FairSim} from './kernels/fair-alpha8/sim/index.js';
 import {launchRadius,roomAt,takesRoom} from './launch-point.js';
 
 // A star (the fire) with a neighbour twice as heavy, as in the Open Galaxy where no throw could stay.
@@ -32,6 +33,9 @@ it('counts the places a star has left, and a body on its way takes one',()=>{
   expect(before).toBe(sim.capacity(fire));
   sim.add({type:'planet',p:[fire.p[0]-6,0,fire.p[2]],v:[fire.v[0],0,fire.v[2]+Math.sqrt(fire.mu/6)]},{launch:true});
   expect(roomAt(sim,sim.systems.find(s=>s.id===fire.id))).toBe(before-1);
+});
+it('has no places to count in a sky recorded with the simulation of the fair',()=>{
+  const sim=new FairSim();expect(roomAt(sim,sim.systems[0])).toBe(0);
 });
 it('only bodies that settle around a star take a place',()=>{
   expect(['planet','giant','comet','asteroid'].every(takesRoom)).toBe(true);

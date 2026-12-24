@@ -604,7 +604,8 @@ body[data-small] #btnRecenter{display:none}
   /* near-solid panels: legible where the blur is weak or not drawn */
   .glass:is(.sheet,.pu-panel,.pu-card,.focus,.result,.aim,.sys-list,.ammo-tray,.toast,.chip),#timeRuler.glass{
     background:linear-gradient(165deg,rgba(38,40,52,.9),rgba(13,16,24,.93))}
-  .gesture-hint{text-shadow:0 0 6px var(--noche),0 0 2px var(--noche)}
+  .gesture-hint{text-shadow:0 0 6px var(--noche),0 0 2px var(--noche);padding:2px 12px;border-radius:999px;background:rgba(13,16,24,.66)}
+  .sys-list{width:min(330px,calc(100vw - 28px))}
   .round-label{text-shadow:0 0 6px var(--noche),0 0 2px var(--noche)}
 }
 .tchip{white-space:normal;line-height:1.1;text-align:center}
@@ -645,7 +646,7 @@ body[data-small] #btnRecenter{display:none}
   .dock .round .ring{width:54px;height:54px}
   .round-label{top:calc(100% + 2px)}
   .home-footer:has(#credits:not([hidden])) > :is(.dock,.whole,#galaxyVisits),.home-footer:has(.focus:not([hidden])) > #galaxyVisits{visibility:hidden}
-  .home-footer .credits{top:calc(12px + var(--st));max-height:calc(100dvh - 24px)}
+  body .home-footer .credits{top:calc(12px + var(--st));max-height:calc(100dvh - 24px)}
   .home-footer .focus{position:absolute;left:0;bottom:84px;width:min(320px,44vw)}
   .sys-list{top:calc(66px + var(--st));left:calc(66px + env(safe-area-inset-left));max-height:calc(100% - 80px)}
   .aim{top:calc(12px + var(--st));max-width:min(360px,42vw);padding:8px 16px}
@@ -655,8 +656,15 @@ body[data-small] #btnRecenter{display:none}
   .welcome-in{width:auto;max-width:50vw}
   .welcome .splash-title{font-size:min(7.6vw,19vh)}
   .welcome .splash-line{margin:12px 0 20px}
-  .pu-panel{left:auto;right:calc(10px + env(safe-area-inset-right));width:min(440px,60vw)}
-  .pu-card{width:min(560px,calc(100% - 20px))}
-  .pu-preview{display:none}
-  .pu-btns{grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+  body .pu-panel{left:auto;right:calc(10px + env(safe-area-inset-right));width:min(440px,60vw)}
+  body .pu-card{width:min(560px,calc(100% - 20px))}
+  body .pu-preview{display:none}
+  body .pu-intro{margin-bottom:12px}
+  body .pu-btns{grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+}
+/* the chosen tab stands on a dark blue in the light theme: its words are light there */
+html[data-ui-theme=light] .ctl-tab[aria-selected="true"]{color:#fff8ec}
+@media (max-width:599px){
+  body:has(#credits:not([hidden])) .home-footer > :is(.whole,#galaxyVisits,.gesture-hint){visibility:hidden}
+  body .home-footer .credits{max-height:calc(100dvh - 160px - var(--st) - var(--sb))}
 }

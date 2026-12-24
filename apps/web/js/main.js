@@ -202,7 +202,7 @@ async function boot(){
   // actions and panels, as they are on screen right now (layers and panels change it). A recorded sky's primary
   // action is a link styled as the main button, so it counts by its class.
   world.setBandProbe(() => {
-    const h = innerHeight, w = innerWidth; let top = 0, bottom = h;
+    const h = innerHeight, w = innerWidth; let top = 0, bottom = h, left = 0;
     const box = s => { const el = $(s); return el && el.checkVisibility({opacityProperty:false, visibilityProperty:true}) ? el.getBoundingClientRect() : null; };
     labels?.setObstacles(chromeBoxes());
     paintWhole();
@@ -223,7 +223,8 @@ async function boot(){
       // a tall element is a card or dialog over the galaxy, unless it is a sheet anchored to the bottom edge
       if(r.width < 1 || r.height < 1 || (r.height > h*0.32 && r.bottom < h - 1)) continue;
       // a body's card or the About panel sits over the galaxy; framing around it zoomed the whole galaxy far out
-      if(el.closest('#focusCard, #credits')) continue;
+      if(el.closest('#credits') || (el.closest('#focusCard') && !world.isSmall())) continue;
+      if(el.id === 'focusCard'){ if(w > h) left = Math.max(left, r.right); else bottom = Math.min(bottom, r.top); continue; }
       // the title screen floats over the galaxy, which fills the whole screen behind it
       if(el.closest('#welcome')) continue;
       if(el.checkVisibility && !el.checkVisibility({opacityProperty:true, visibilityProperty:true})) continue;
@@ -232,7 +233,7 @@ async function boot(){
       if(mid < h*0.4){ if(r.height <= 64) top = Math.max(top, r.bottom); }
       else if(mid > h*0.6) bottom = Math.min(bottom, r.top);
     }
-    return {top:top/h, bottom:bottom/h};
+    return {top:top/h, bottom:bottom/h, x:(left + w)/2/w};
   });
   if(import.meta.env.DEV) window.__fog = {world, S, audio, labels, prefs:prefsPanel, store};
   requestAnimationFrame(() => $('#veil').classList.add('is-done'));
@@ -346,7 +347,7 @@ function openFocus(e){
   $('#focusKind').textContent = kind;
   $('#focusKind').classList.toggle('mine', mine);
   $('#focusKind').classList.toggle('toy', !!e.toy || (!mine && e.sb.comet));
-  $('#focusName').textContent = e.nursery ? nurseryName(e.nursery) : e.name;
+  $('#focusName').textContent = e.nursery ? nurseryName(e.nursery) : bodyName(e.name, e.design.type);
   const by = e.maker && !e.maker.anon && e.maker.name ? e.maker.name : null;
   $('#focusBy').textContent = mine ? t('focus.by.mine', {ago:ago(e.born)}) : e.toy ? t('focus.by.toy') : e.nursery ? t('focus.by.nursery')
     : by ? t('focus.by.name', {name:by}) : e.maker ? t('focus.by.anon') : t('focus.by.other');
@@ -356,6 +357,8 @@ function openFocus(e){
   updateFocusOrbit();
 }
 // the stars that lit on their own have no maker to name them: they are told apart by the order they lit in
+// a body saved without a name carries an internal one (its kind and part of its id): nobody should read that
+const bodyName = (name, type) => !name || /^\w+ · [0-9a-f]{8}$/.test(name) ? t(`type.${type}.label`) : name;
 const nurseryName = n => t('labels.nursery', {n}).replace(/^./u, c => c.toUpperCase());
 function openFire(){
   S.focus = 'fire';
@@ -1041,7 +1044,7 @@ function fillSystems(list, force){
   for(const s of list){
     const li = document.createElement('li'), b = document.createElement('button');
     b.className = 'sys-item'; b.title = t('systems.hint');
-    const name = s.fire ? t('systems.fire') : s.nursery ? nurseryName(s.nursery) : (s.names[0] || t('type.' + (s.kinds[0] === 'blackhole' ? 'blackhole' : 'star') + '.label'));
+    const name = s.fire ? t('systems.fire') : s.nursery ? nurseryName(s.nursery) : bodyName(s.names[0], s.kinds[0] === 'blackhole' ? 'blackhole' : 'star');
     b.innerHTML = `<i class="sys-dot${s.fire ? ' fire' : s.kinds.includes('blackhole') ? ' dark' : ''}" aria-hidden="true"></i><span>${esc(name)}</span><small class="num">${esc(counted('systems.count', s.members))}${S.frozen || store.readOnly || world.replay ? '' : ' · ' + esc(t(s.room ? 'systems.room' : 'systems.full'))}</small>`;
     b.addEventListener('click', () => { audio.tap(2); closeSystems(); closeFocus(); world.flyToSystem(s.id); $('#btnRecenter').hidden = false; });
     li.append(b); ul.append(li);

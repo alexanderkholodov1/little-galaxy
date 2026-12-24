@@ -29,6 +29,8 @@ export function launchRadius(sim, host, x, z, wanted, least){
 /** How many more light bodies a star keeps. Past it, the simulation takes a body to another star after a minute, or
  *  lights a new one for it. Bodies that have just arrived count: they will take a place. */
 export function roomAt(sim, host){
+  // a recorded sky runs on the simulation of its day, which kept no places; nobody launches into it
+  if(typeof sim.laneBounds !== 'function') return 0;
   const bounds = sim.laneBounds(host, host);
   if(!bounds) return 0;
   const open = sim.freeLanes(host, null, bounds, 0).free.length;

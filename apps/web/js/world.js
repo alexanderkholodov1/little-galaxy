@@ -644,12 +644,15 @@ export function createWorld(canvas, opts = {}){
   function bandShift(){ return -((W.band.top + W.band.bottom)/2 - 0.5); }
   // A small screen rests on one system (phone-view.js) until the visitor asks for the whole galaxy; a timelapse and the
   // booth always show all of it.
-  let whole = false, restingId = null;
-  const ridesHome = () => !whole && !W.replay && !document.body.dataset.booth && isSmallScreen(W.vw, W.vh) && plan.anchors.length > 0;
+  let whole = false, restingId = null, picked = false;   // picked: the visitor chose that system
+  W.small = () => !W.replay && !document.body.dataset.booth && isSmallScreen(W.vw, W.vh);
+  const ridesHome = () => !whole && W.small() && plan.anchors.length > 0;
   function restingView(){
     const members = new Map(), at = new Map(), far = [];
     for(const [id, anchor] of plan.anchorOf) if(id !== anchor && anchor !== null) members.set(anchor, (members.get(anchor) ?? 0) + 1);
+    const kept = restingId;
     restingId = restingSystem(plan.anchors, members, restingId);
+    if(restingId !== kept) picked = false;
     const centre = anchorDisplay(restingId, new THREE.Vector3());
     for(const [id, anchor] of plan.anchorOf) if(anchor === restingId && id !== anchor) at.set(id, drawn.get(id));
     for(const q of at.values()) if(q) far.push(Math.hypot(q[0] - centre.x, q[2] - centre.z));
@@ -702,6 +705,10 @@ export function createWorld(canvas, opts = {}){
   function systemView(id){
     const portrait = camera.aspect < 0.9;
     const el = portrait ? 0.86 : 0.62;
+    if(isSmallScreen(W.vw, W.vh)){
+      const dist = fitSystem(LAYER.systemRadius*1.05, el, Math.tan(vfov()/2), camera.aspect, {width:0.98, height:0.72});
+      return {target:anchorDisplay(id, new THREE.Vector3()), track:id, az:rig.goal.az, el, dist, shift:{x:0, y:portrait ? 0.06 : 0}};
+    }
     return {target:anchorDisplay(id, new THREE.Vector3()), track:id, az:rig.goal.az, el, dist:fitDisc(LAYER.systemRadius*1.25, el, 0.6), shift:{x:0, y: portrait ? 0.05 : 0.02}};
   }
   // la última vista de la galaxia que eligió el jugador (al irse al taller se recuerda)
@@ -998,6 +1005,8 @@ export function createWorld(canvas, opts = {}){
       rig.goal.dist += (v.dist - rig.goal.dist)*(1 - Math.exp(-dt*1.5));
       rig.shiftGoal.y = v.shift.y;
     }
+    // the body whose card is open stands in the room the card leaves
+    if(rig.follow && W.mode === 'home' && W.small()) rig.shiftGoal = {x:0.5 - W.band.x, y:bandShift()};
     void followSys;
   }
   function systemsInfo(){
@@ -1019,6 +1028,7 @@ export function createWorld(canvas, opts = {}){
   }
   function flyToSystem(id){
     if(!plan.byId.has(id)) return;
+    if(W.small()){ whole = false; restingId = id; picked = true; recenter(); return; }
     homeAuto = false;
     flyTo(systemView(id), RM ? 0.4 : 2);
   }
@@ -1027,7 +1037,7 @@ export function createWorld(canvas, opts = {}){
   function chooseFrame(){
     let v = galaxyView && W.mode === 'workshop' ? galaxyView : {target:rig.goal.target, track:rig.track};
     // the system a small screen rests on was chosen for the visitor, not by them
-    if(ridesHome() && v.track === restingId) v = {target:new THREE.Vector3(), track:null};
+    if(ridesHome() && !picked && v.track === restingId) v = {target:new THREE.Vector3(), track:null};
     if(v.track !== null && v.track !== undefined && plan.byId.has(v.track)){ launchFrame.anchor = v.track; return; }
     let best = plan.fireId, d = Infinity;
     const q = new THREE.Vector3();
@@ -1858,7 +1868,7 @@ export function createWorld(canvas, opts = {}){
     W.t += dt; timeU.value = W.t;
     if(W.shared) toySim.advance(dt); else sim.advance(dt);
     updateExtent(dt);
-    const closeUp = isSmallScreen(W.vw, W.vh) && !W.replay && (rig.follow || (rig.track ?? null) !== null) ? 1 : 0;
+    const closeUp = isSmallScreen(W.vw, W.vh) && !W.replay && (W.mode === 'workshop' || rig.follow || (rig.track ?? null) !== null) ? 1 : 0;
     close += (closeUp - close)*(1 - Math.exp(-dt*2));
     dimU.value = 1 - 0.7*close; trailU.value = 1 + 1.4*close;
     // marco baricéntrico: el Fogón se mece un poco cuando algo pesado lo acompaña
@@ -2083,7 +2093,7 @@ export function createWorld(canvas, opts = {}){
     // where each body is drawn (CSS pixels) and the free band it is framed in (fractions of the canvas height)
     discBoxes: () => W.entries.filter(e => !e.toy).map(e => { const p = project(e.body.root.position); return {x:p.x, y:p.y, r:pxRadius(e.body.root.position, e.body.visR)}; }),
     freeBand: () => ({...W.band, vh:W.vh}),
-    showWhole, isSmall: () => !W.replay && !document.body.dataset.booth && isSmallScreen(W.vw, W.vh), ridesHome, restingOn: () => ridesHome() ? restingId : null,
+    showWhole, isSmall: W.small, ridesHome,
     cameraState:()=>({az:rig.az,el:rig.el,dist:rig.dist,goal:{az:rig.goal.az,el:rig.goal.el,dist:rig.goal.dist},shift:{...rig.shift},band:{...W.band},mode:W.mode,homeAuto,home:views().home.dist}),
     applySharedState, completeSharedLaunch, failSharedLaunch,
     addEntry, removeEntry, orbitOf, systemsInfo, launchStar, flyToSystem, serialize, loadGalaxy, setBenchDesign, moveBenchToPad, moveBenchBack, startAurora, sparks, warm,
