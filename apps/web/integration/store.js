@@ -1,3 +1,4 @@
+import {takeTurns} from './contention.js';
 import './uuid.js';
 import {getLang, register, setLang, t} from '../js/i18n.js';
 import core from '../js/strings/core.js';
@@ -76,6 +77,8 @@ export function createSharedStore({galaxyId=null,booth=false,readOnly=false,repl
       const key=`little-galaxy.launch:${id}`;
       let draft;try{draft=JSON.parse(localStorage.getItem(key));}catch{ /* A new intent is safe after an unreadable draft. */ }
       if(draft?.signature!==signature)draft={signature,intent:{...launchIntent({...raw,id:crypto.randomUUID()},loaded.galaxy,loaded.galaxy.epoch,-1),effectiveTick:0}};
+      // -0 is not an integer for the rules: a throw along an axis was refused.
+      for(const part of ['origin','velocity'])if(draft.intent[part])draft.intent[part]=draft.intent[part].map(x=>x+0);
       localStorage.setItem(key,JSON.stringify(draft));
       try{
         // Re-anchor a long-lived session before deriving timestamps and the scheduled tick.
@@ -83,7 +86,9 @@ export function createSharedStore({galaxyId=null,booth=false,readOnly=false,repl
         await backend.signIn?.();
         await backend.driver.get('config/live');
         // The shared transaction assigns the tick on every attempt, after all reads.
-        const accepted=await backend.store.launch(id,draft.intent);
+        let sequence=loaded.head.sequence;
+        const moved=async()=>{const head=await backend.driver.get(`galaxies/${id}/control/head`),before=sequence;sequence=head.sequence;return sequence>before;};
+        const accepted=await takeTurns(()=>backend.store.launch(id,draft.intent),{moved});
         loaded.head.effectiveTick=Math.max(loaded.head.effectiveTick,accepted.intent.effectiveTick);
         localStorage.removeItem(key);emit('actions',[accepted]);return accepted;
       }catch(error){throw new Error(`Your star is still in your hand. ${error.message}`,{cause:error});}

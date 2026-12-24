@@ -36,10 +36,10 @@ const flat = (text: string) =>
     .normalize('NFKC')
     .toLowerCase()
     .replace(/\p{Cf}+/gu, '')
-    .replace(/n\u0303|ñ/gu, '\u0001')
+    .replace(/n\u0303|ñ/gu, '\uE000')
     .normalize('NFD')
     .replace(/\p{M}+/gu, '')
-    .replace(/\u0001/gu, 'ñ');
+    .replace(/\uE000/gu, 'ñ');
 // A letter held down counts once: vowels however many, consonants from three on ("Penne" is not the shorter word).
 const held = (word: string) =>
   word.replace(/(.)\1*/gu, (run, letter: string) =>

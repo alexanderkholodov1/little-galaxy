@@ -724,6 +724,7 @@ async function ensurePlayer(){
 }
 function goLaunch(){
   if(S.frozen || store.readOnly){toast(t('sky.resting.title')); return;}
+  S.flight = null;   // a body thrown before and still on its way must not show its result over this one
   world.pendingName = S.name;
   world.pendingMaker = makerOf(S.player);
   world.moveBenchToPad();
