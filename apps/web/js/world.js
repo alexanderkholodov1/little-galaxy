@@ -1220,7 +1220,9 @@ export function createWorld(canvas, opts = {}){
     if(firstSky){ W.galR = galaxyRadius(plan); placeAll(); }
     if(jump) for(const e of W.entries) if(!e.toy)queueTrail(e);
     if(firstSky && W.mode === 'home' && !rig.follow) opening();
-    if(materialsChanged){renderReady=false;if(drawingStarted)void prepare();}
+    // a preparation still running will finish and draw; one that had finished must start again, even before the first
+    // drawing: a body arriving in between left the galaxy undrawn
+    if(materialsChanged){const restart=drawingStarted||renderReady;renderReady=false;if(restart)void prepare();}
     return W.entries.filter(e=>!e.toy);
   }
   function completeSharedLaunch(entry,res){

@@ -23,6 +23,7 @@
 - Phones, upright and on their side, down to 320 pixels wide: no control or panel covers another, no text is under 13 pixels,
   names keep clear of the controls, and the workshop's body stands in the room its controls leave.
 - A body whose card is open stands beside the card instead of behind it, and the camera moves with it.
+- Fixed a problem where the sky could stay empty when a body arrived just as the galaxy was about to be drawn.
 - Fixed a problem where the trails behind the bodies shook, and drew spikes on slow devices.
 - Fixed a problem where a body saved without a name showed an internal identifier.
 - Development: the device tests measure the size of the bodies on phones and the contrast of the panels.
