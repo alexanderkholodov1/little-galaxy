@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.1.1 — in preparation
+## 1.1.1 — the galaxy up close on phones, and launches that find their orbit, 2026-12-24
 
 - Fixed a problem where no throw could stay in orbit on the side of a star that faces a heavier neighbour; from the
   Campfire this could be every throw. A launch now starts where its own star keeps it (`integration/launch-point.js`).
