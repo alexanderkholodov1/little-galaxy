@@ -202,13 +202,33 @@ async function boot(){
   // actions and panels, as they are on screen right now (layers and panels change it). A recorded sky's primary
   // action is a link styled as the main button, so it counts by its class.
   world.setBandProbe(() => {
-    const h = innerHeight; let top = 0, bottom = h;
+    const h = innerHeight, w = innerWidth; let top = 0, bottom = h, left = 0;
+    const box = s => { const el = $(s); return el && el.checkVisibility({opacityProperty:false, visibilityProperty:true}) ? el.getBoundingClientRect() : null; };
+    labels?.setObstacles(chromeBoxes());
+    paintWhole();
+    if(world.isSmall()){
+      // the title screen: the star shines beside the words (above them, or to the right on a phone on its side)
+      const words = document.querySelector('.welcome:not(.gone) .welcome-in')?.getBoundingClientRect();
+      if(words) return w > h ? {top:0.06, bottom:0.94, x:(words.right + w)/2/w} : {top:0.05, bottom:Math.max(0.3, words.top/h - 0.02)};
+      if(S.mode === 'workshop'){
+        const sheet = box('#wsSheet'), name = box('#nameBtn'), hint = box('#wsHint');
+        if(sheet && name){
+          const beside = sheet.left > w*0.3;
+          return {top:Math.max(name.bottom, !beside && hint ? hint.bottom : 0)/h, bottom:beside ? (hint ? hint.top/h : 0.96) : sheet.top/h, x:beside ? sheet.left/2/w : 0.5};
+        }
+      }
+    }
     for(const el of document.querySelectorAll('#hud button, #hud .cta, #hud .pill, #hud .chip, .glass')){
       const r = el.getBoundingClientRect();
       // a tall element is a card or dialog over the galaxy, unless it is a sheet anchored to the bottom edge
-      if(r.width < 1 || r.height < 1 || (r.height > h*0.32 && r.bottom < h - 1)) continue;
+      if(r.width < 1 || r.height < 1 || (r.height > h*0.32 && r.bottom < h - 1 && el.id !== 'focusCard')) continue;
       // a body's card or the About panel sits over the galaxy; framing around it zoomed the whole galaxy far out
-      if(el.closest('#focusCard, #credits')) continue;
+      if(el.closest('#credits')) continue;
+      // the camera stands on that body: it keeps to the room beside the card, or above it
+      if(el.closest('#focusCard')){
+        if(el.id === 'focusCard'){ if(r.right < w*0.6) left = Math.max(left, r.right); else bottom = Math.min(bottom, r.top); }
+        continue;
+      }
       // the title screen floats over the galaxy, which fills the whole screen behind it
       if(el.closest('#welcome')) continue;
       if(el.checkVisibility && !el.checkVisibility({opacityProperty:true, visibilityProperty:true})) continue;
@@ -217,7 +237,7 @@ async function boot(){
       if(mid < h*0.4){ if(r.height <= 64) top = Math.max(top, r.bottom); }
       else if(mid > h*0.6) bottom = Math.min(bottom, r.top);
     }
-    return {top:top/h, bottom:bottom/h};
+    return {top:top/h, bottom:bottom/h, x:(left + w)/2/w};
   });
   if(import.meta.env.DEV) window.__fog = {world, S, audio, labels, prefs:prefsPanel, store};
   requestAnimationFrame(() => $('#veil').classList.add('is-done'));
@@ -256,7 +276,9 @@ function welcome(){
   document.body.append(box);
   let k = 0;
   box.querySelectorAll('.splash-title span').forEach(sp => { const s = sp.textContent; sp.textContent = ''; for(const ch of s){ const i = document.createElement('i'); i.textContent = ch; i.style.setProperty('--k', k++); sp.append(i); } });
-  requestAnimationFrame(() => go.focus({preventScroll:true}));
+  // the dialog takes the focus, not its button: a button focused by the page shows a ring nobody asked for
+  box.tabIndex = -1; requestAnimationFrame(() => box.focus({preventScroll:true}));
+  box.addEventListener('keydown', e => { if(e.key === 'Enter' && e.target === box){ e.preventDefault(); go.click(); } });
   go.addEventListener('click', () => {
     try{ sessionStorage.setItem(WKEY, '1'); }catch(_){}
     audio.unlock(); audio.tap(2);
@@ -320,6 +342,7 @@ function updateCount(){
 }
 
 function openFocus(e){
+  closeSystems();
   S.focus = e;
   const card = $('#focusCard');
   const mine = e.mine;
@@ -329,7 +352,7 @@ function openFocus(e){
   $('#focusKind').textContent = kind;
   $('#focusKind').classList.toggle('mine', mine);
   $('#focusKind').classList.toggle('toy', !!e.toy || (!mine && e.sb.comet));
-  $('#focusName').textContent = e.name;
+  $('#focusName').textContent = e.nursery ? nurseryName(e.nursery) : bodyName(e.name, e.design.type);
   const by = e.maker && !e.maker.anon && e.maker.name ? e.maker.name : null;
   $('#focusBy').textContent = mine ? t('focus.by.mine', {ago:ago(e.born)}) : e.toy ? t('focus.by.toy') : e.nursery ? t('focus.by.nursery')
     : by ? t('focus.by.name', {name:by}) : e.maker ? t('focus.by.anon') : t('focus.by.other');
@@ -338,7 +361,12 @@ function openFocus(e){
   glass.add(card); glass.refresh(card);
   updateFocusOrbit();
 }
+// the stars that lit on their own have no maker to name them: they are told apart by the order they lit in
+// a body saved without a name carries an internal one (its kind and part of its id): nobody should read that
+const bodyName = (name, type) => !name || /^\w+ · [0-9a-f]{8}$/.test(name) ? t(`type.${type}.label`) : name;
+const nurseryName = n => t('labels.nursery', {n}).replace(/^./u, c => c.toUpperCase());
 function openFire(){
+  closeSystems();
   S.focus = 'fire';
   const card = $('#focusCard');
   $('#focusKind').textContent = t('focus.fire.kind'); $('#focusKind').classList.remove('mine', 'toy');
@@ -705,10 +733,12 @@ async function ensurePlayer(){
 }
 function goLaunch(){
   if(S.frozen || store.readOnly){toast(t('sky.resting.title')); return;}
+  S.flight = null;   // a body thrown before and still on its way must not show its result over this one
   world.pendingName = S.name;
   world.pendingMaker = makerOf(S.player);
   world.moveBenchToPad();
   setMode('launch');
+  S.launchStar = world.launchStar(S.design.type);
   audio.toPad();
   resetAim();
   $('#result').hidden = true;
@@ -764,7 +794,7 @@ function aimStats(fn){ S.aimR = {...S.aimR, stats:fn}; $('#aimStats').textConten
 function resetAim(){
   const a = $('#aimRead');
   a.classList.remove('escape', 'fall');
-  S.aimR = {title: () => t(S.tossing ? 'toss.aim.title' : 'launch.aim.title'), stats: () => t(S.tossing ? 'toss.aim.stats' : 'launch.aim.stats')};
+  S.aimR = {title: () => t(S.tossing ? 'toss.aim.title' : 'launch.aim.title'), stats: () => t(S.tossing ? 'toss.aim.stats' : S.launchStar?.full ? 'launch.aim.full' : 'launch.aim.stats')};
   paintAim();
   $('#aimBar').style.width = '0%';
   $('#outcomeTag').classList.remove('show');
@@ -907,6 +937,11 @@ function wireWorldEvents(){
   for(const k of ['capture', 'sling', 'assist']) world.on(k, e => { if(e.mine && !flightOf(e)) toast(t('galaxy.toast.' + k, {name:e.name}), 'comet'); });
   world.on('impact', (e, x) => audio.impact && audio.impact(x.effect, x.speed));
   world.on('kiss', (e, x) => audio.impact && audio.impact(x && x.snuggle ? 'sparkle' : 'storm', 2));
+  // a small screen: one button goes between one system and the whole galaxy
+  $('#btnWhole').addEventListener('click', () => {
+    audio.tap(1); closeFocus(); closeSystems();
+    world.showWhole(!wantsNear()); $('#btnRecenter').hidden = true; audio.whoosh(.6); paintWhole();
+  });
   world.on('tap-body', e => {
     audio.pet(e.design);
     if(S.mode === 'home'){ world.focus(e); openFocus(e); $('#btnRecenter').hidden = false; }
@@ -931,8 +966,9 @@ function showResult(kind, e){
   S.resultR = () => {
     const nums = {name:e.name, period:fmt(el.period), e:fmt(el.e, 2), inc:fmt(el.inc), lap:lapShort(el)};
     k.textContent = t(kind === 'puff' && !e.sb.comet ? 'result.puff.bodyK' : `result.${kind}.k`);
-    ti.textContent = t(`result.${kind}.t`, nums);
-    st.textContent = t(`result.${kind}.s`, {...nums, orbit:describeOrbit(el)});
+    const star = kind === 'orbit' ? S.launchStar : null;
+    ti.textContent = t(star && !star.fire ? 'result.orbit.tStar' : `result.${kind}.t`, nums);
+    st.textContent = t(star?.full ? 'result.orbit.moving' : `result.${kind}.s`, {...nums, orbit:describeOrbit(el)});
   };
   S.resultR();
   if(kind === 'orbit' || kind === 'long' || kind === 'binary' || kind === 'pair'){
@@ -949,6 +985,24 @@ function showResult(kind, e){
 
 /* sistemas: cuando la galaxia tiene más de uno, quien llega elige desde cuál lanzar (R5) */
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;'}[c]));
+const wantsNear = () => !world.ridesHome() && !world.isOffHome();
+function paintWhole(){
+  const b = $('#btnWhole'), small = world.isSmall() && document.body.dataset.skyReady === 'true';
+  document.body.toggleAttribute('data-small', world.isSmall());
+  if(b.hidden === small) b.hidden = !small;
+  const text = t(wantsNear() ? 'home.near' : 'home.recenter');
+  if($('#wholeTxt').textContent !== text) $('#wholeTxt').textContent = text;
+}
+// what stands over the sky right now: no name is drawn under it
+function chromeBoxes(){
+  const out = [];
+  for(const el of document.querySelectorAll('#brand, #hud button, #hud a, #hud .glass, #timeRuler, .gesture-hint:not(.done)')){
+    if(!el.checkVisibility({opacityProperty:true, visibilityProperty:true})) continue;
+    const r = el.getBoundingClientRect();
+    if(r.width > 1 && r.height > 1) out.push({l:r.left - 4, r:r.right + 4, t:r.top - 4, b:r.bottom + 4});
+  }
+  return out;
+}
 function updateSystems(force){
   if(!world) return;
   const list = world.systemsInfo();
@@ -969,6 +1023,7 @@ function updateSystems(force){
   else if($('#sysList') && !$('#sysList').hidden) fillSystems(list, force);
 }
 function openSystems(){
+  if(S.focus) closeFocus();
   let panel = $('#sysList');
   if(!panel){
     panel = document.createElement('div'); panel.id = 'sysList'; panel.className = 'glass sys-list'; panel.setAttribute('role', 'dialog');
@@ -989,15 +1044,15 @@ function fillSystems(list, force){
   panel.setAttribute('aria-label', t('systems.aria'));
   panel.querySelector('.sys-list-title').textContent = t('systems.aria');
   panel.querySelector('[data-close]').setAttribute('aria-label', t('focus.close'));
-  const sig = list.map(s => s.id + ':' + s.members + ':' + s.names.join(',')).join('|') + getLang();
+  const sig = list.map(s => s.id + ':' + s.members + ':' + (s.room > 0) + ':' + s.names.join(',')).join('|') + getLang();
   if(panel.dataset.sig === sig && !force) return;
   panel.dataset.sig = sig;
   const ul = panel.querySelector('ul'); ul.innerHTML = '';
   for(const s of list){
     const li = document.createElement('li'), b = document.createElement('button');
     b.className = 'sys-item'; b.title = t('systems.hint');
-    const name = s.fire ? t('systems.fire') : s.nursery ? t('labels.nursery').replace(/^./u, c => c.toUpperCase()) : (s.names[0] || t('type.' + (s.kinds[0] === 'blackhole' ? 'blackhole' : 'star') + '.label'));
-    b.innerHTML = `<i class="sys-dot${s.fire ? ' fire' : s.kinds.includes('blackhole') ? ' dark' : ''}" aria-hidden="true"></i><span>${esc(name)}</span><small class="num">${esc(counted('systems.count', s.members))}</small>`;
+    const name = s.fire ? t('systems.fire') : s.nursery ? nurseryName(s.nursery) : bodyName(s.names[0], s.kinds[0] === 'blackhole' ? 'blackhole' : 'star');
+    b.innerHTML = `<i class="sys-dot${s.fire ? ' fire' : s.kinds.includes('blackhole') ? ' dark' : ''}" aria-hidden="true"></i><span>${esc(name)}</span><small class="num">${esc(counted('systems.count', s.members))}${S.frozen || store.readOnly || world.replay ? '' : ' · ' + esc(t(s.room ? 'systems.room' : 'systems.full'))}</small>`;
     b.addEventListener('click', () => { audio.tap(2); closeSystems(); closeFocus(); world.flyToSystem(s.id); $('#btnRecenter').hidden = false; });
     li.append(b); ul.append(li);
   }

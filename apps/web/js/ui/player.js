@@ -3,12 +3,10 @@
 // "Lanzar como <name>" y "Lanzar en anónimo". El id nace una vez y sobrevive al nombre.
 // El módulo monta su propio DOM y no importa i18n: recibe {t, onLang} del lead.
 
+import {isRudeName} from '@little-galaxy/shared';
+
 const KEY = 'fogata.player.v1';
 const MIN = 2, MAX = 20;
-// lista corta de palabras rudas (es + en); se compara en palabra entera, sin acentos
-const RUDE = new Set(['culo','culos','puta','puto','putita','mierda','cabron','cabrona',
-  'pendejo','pendeja','gilipollas','joder','coño','cojones','verga','zorra','maricon',
-  'fuck','fucker','shit','shitty','bitch','cunt','ass','asshole','dick','cock','pussy','whore','slut','nigger']);
 
 const mem = new Map();                       // respaldo si localStorage no existe (Node, privacidad)
 function lsStore(){
@@ -43,8 +41,7 @@ export function validateName(str){
   v = v.replace(/[^\p{L}\p{N} .\-_'’]/gu, '').replace(/\s+/g, ' ').trim();   // quita lo que no sea nombre
   if(v.length < MIN) return {ok:false, value:v, error:'player.err.short'};
   if(v.length > MAX) return {ok:false, value:v, error:'player.err.long'};
-  const flat = v.normalize('NFD').replace(/\p{M}+/gu, '').toLowerCase();
-  for(const w of flat.split(/[^\p{L}\p{N}]+/u)) if(w && RUDE.has(w)) return {ok:false, value:v, error:'player.err.rude'};
+  if(isRudeName(raw) || isRudeName(v)) return {ok:false, value:v, error:'player.err.rude'};
   return {ok:true, value:v, error:null};
 }
 

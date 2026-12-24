@@ -1,5 +1,36 @@
 # Changelog
 
+## 1.1.1 — the galaxy up close on phones, and launches that find their orbit, 2026-12-24
+
+- Fixed a problem where no throw could stay in orbit on the side of a star that faces a heavier neighbour; from the
+  Campfire this could be every throw. A launch now starts where its own star keeps it (`integration/launch-point.js`).
+- Fixed a problem where launches were refused when several people launched at the same moment. They now wait their turn: 50
+  simultaneous launches, all accepted on the local emulators (`scripts/load-launches.mjs`), where 22 of 25 were refused before.
+- Fixed a problem where a throw exactly along an axis was refused.
+- A star keeps a limited number of bodies. The launch and its result now say when a star has them all and that the body
+  will move to another, the list of systems shows which have room, and a visitor who chose no star starts at one with room.
+- The button that takes a body to the launch pad stays in sight in short windows.
+- Public nicknames refuse a wider vocabulary in Spanish and English, also when it is disguised. A name already saved that
+  uses it is shown as anonymous (`packages/shared/src/rude.ts`).
+- Stars that lit on their own are numbered, so they can be told apart.
+- The link to the fair no longer reads as an event still to come.
+- Fixed a problem where a body stretched too much while its size changed.
+- Fixed a problem where the title screen's button opened with a focus ring.
+- Fixed a problem where the result of an earlier launch could appear over a new one.
+- The sound is louder at every volume, with a limiter that keeps it from distorting.
+- On a phone the galaxy opens on one system seen up close: its planets measure from 8 to 16 pixels across, where 1.1.0 drew them
+  at about 2. A button and a pinch show the whole galaxy and come back. The timelapse and the booth still show all of it.
+- Phones, upright and on their side, down to 320 pixels wide: no control or panel covers another, no text is under 13 pixels,
+  names keep clear of the controls, and the workshop's body stands in the room its controls leave.
+- A body whose card is open stands beside the card instead of behind it, and the camera moves with it.
+- Fixed a problem where the sky could stay empty when a body arrived just as the galaxy was about to be drawn.
+- Fixed a problem where the trails behind the bodies shook, and drew spikes on slow devices.
+- Fixed a problem where a body saved without a name showed an internal identifier.
+- Development: the device tests measure the size of the bodies on phones and the contrast of the panels.
+- On a phone on its side, the workshop's controls sit beside the body instead of over it.
+- Development: the local emulators open no window on Windows (`scripts/quiet-java.mjs`).
+- The simulation and the live kernel are the same as in 1.1.0: no body moves with this version.
+
 ## 1.1.0 — the public release: a galaxy of many solar systems, a readable fair and its timelapse, 2026-12-21
 
 - The shared galaxy's simulation (a new live kernel, `proto4`). Each star keeps a family

@@ -850,7 +850,9 @@ export class Body {
   get visR(){ return (this.sizeNow||1) * this.baseR * this.root.scale.x; }
 
   // golpecito: aplastar a lo largo de un eje (mundo) y rebotar
-  squash(amount = .3, axis){
+  squash(amount = .3, axis, once = false){
+    // a slider sends one of these per step: it gives a single nudge and waits for the body to rest
+    if(once && Math.abs(this.sq.x) + Math.abs(this.sq.v)*.1 > .02) return;
     this.sq.axis.copy(axis || _up).normalize();
     this.sq.v += amount * 8;
   }

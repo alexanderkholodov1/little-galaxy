@@ -108,3 +108,36 @@ body[data-recorded="true"][data-zoomed="true"] #btnRecenter,body[data-replay="tr
   #replaySpeed{flex:1 1 100%;flex-wrap:nowrap;gap:4px}
   #replaySpeed .chip{flex:1 1 44px;min-width:44px;padding:0 2px}
 }
+/* phones: the sky keeps the room. One row of ways out, and the clock shares the line of the play button. */
+@media (max-width:600px), (max-height:500px){
+  body[data-recorded="true"] #galaxyVisits,body[data-replay="true"] #galaxyVisits{top:calc(70px + var(--st))}
+  #openNav{top:calc(70px + var(--st))}
+  #replayTime{order:1}
+  #replaySpeed{order:2}
+}
+@media (max-height:700px){
+  #timeRuler p:not(.replayNews){display:none}
+  #timeRuler .replayNews{margin:0;min-height:0}
+  #timeRuler .replayNews:not(.show){display:none}
+}
+@media (max-height:500px) and (min-width:600px){
+  #timeRuler{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:0 16px;padding:8px 16px calc(6px + var(--sb))}
+  #timeRuler h1{font-size:.9375rem;margin:0}
+  #timeRuler .replayNews{grid-column:1/-1}
+  #replaySpeed{order:0;flex:0 1 auto}
+  #replayScrub{grid-column:1/-1;margin-top:0}
+  body[data-recorded="true"] #galaxyVisits,body[data-replay="true"] #galaxyVisits{top:calc(66px + var(--st))}
+}
+/* the fair on a phone held upright: the button of the whole galaxy stands above the one of the timelapse */
+@media (max-width:599px){
+  body[data-recorded="true"]:not([data-replay="true"]) .home-footer .whole{margin-bottom:80px}
+}
+/* the timelapse on a phone held upright: no settings there, so the header has room for the author beside the language */
+@media (max-width:599px){
+  body[data-replay="true"] #galaxyVisits .credits-link{position:fixed;top:calc(12px + var(--st));right:66px;min-width:0;padding:0 12px}
+  body[data-replay="true"] #brand{margin-right:96px}
+}
+/* on a phone the ruler would cover the end of the About panel, with the author's links */
+@media (max-width:599px), (max-height:500px){
+  body:has(#credits:not([hidden])) #timeRuler{display:none}
+}

@@ -2,6 +2,9 @@
 // viven en la misma escena. Pasar de una pantalla a otra es mover la cámara, nunca cortar.
 import * as THREE from 'three';
 import {LAYER, planGalaxy, physicalHosts, placeGalaxy, systemScales, anchorAt, galaxyRadius, mapLocal, unmapLocal, frozenOrbit, laneOffset, armAngle, patternAngle} from '../integration/galactic-layer.js';
+import {publicMaker} from '@little-galaxy/shared';
+import {launchRadius, roomAt, takesRoom} from '../integration/launch-point.js';
+import {SMALL_SCALE, benchRoom, fitSystem, isSmallScreen, restingSystem, systemReach} from '../integration/phone-view.js';
 import {restoreCoordinates} from '../integration/replay-coordinates.js';
 import {Sim, predict, elements, propagate} from './sim/index.js';
 import {Body, GALAXY_SCALE, TYPE_INFO, glowTex, raysTex, sprite, NOISE, mulberry} from './bodies.js';
@@ -292,6 +295,9 @@ export function createWorld(canvas, opts = {}){
   /* ------------------------------------------------------------ polvo del disco galáctico */
   // The dust and star-field arms: the same trailing logarithmic arms as the systems' orbits, built for a nine-system
   // galaxy and scaled to the galaxy's reach. They turn rigidly at the slower pattern speed.
+  // 1, or less while a small screen shows one system: the arms stay behind it instead of over it
+  const dimU = {value:1};
+  const trailU = {value:1};   // and its orbits are drawn stronger
   const DUST_REF = LAYER.innerRadius + 8*LAYER.step + LAYER.systemRadius*1.6;
   {
     const N = 7000, rnd = mulberry(11);
@@ -315,15 +321,15 @@ export function createWorld(canvas, opts = {}){
     geo.setAttribute('aCol', new THREE.BufferAttribute(col,3));
     geo.setAttribute('aSize', new THREE.BufferAttribute(sz,1));
     const mat = new THREE.ShaderMaterial({
-      uniforms:{uTime:timeU, uProj:projU, uRot:rmUni(0, 1), uPattern:{value:0}, uRef:{value:DUST_REF}},
-      vertexShader:`attribute vec3 aCol; attribute float aSize; uniform float uTime, uProj, uRot, uPattern, uRef; varying vec3 vCol; varying float vA;
+      uniforms:{uTime:timeU, uProj:projU, uRot:rmUni(0, 1), uPattern:{value:0}, uRef:{value:DUST_REF}, uDim:dimU},
+      vertexShader:`attribute vec3 aCol; attribute float aSize; uniform float uTime, uProj, uRot, uPattern, uRef, uDim; varying vec3 vCol; varying float vA;
         void main(){
           vec3 p = position; float r = length(p.xz)/uRef;
           float a = uRot*uPattern;
           float c = cos(a), s = sin(a); p.xz = mat2(c, s, -s, c)*p.xz;
           vec4 mv = modelViewMatrix*vec4(p,1.0); gl_Position = projectionMatrix*mv;
           gl_PointSize = clamp(aSize*0.6*uProj/-mv.z, 0.8, 14.0);
-          vCol = aCol; vA = 0.55*smoothstep(1.05, 0.72, r);
+          vCol = aCol; vA = 0.55*uDim*smoothstep(1.05, 0.72, r);
         }`,
       fragmentShader:`varying vec3 vCol; varying float vA;
         void main(){ float d = length(gl_PointCoord-0.5); float a = smoothstep(0.5, 0.05, d);
@@ -432,7 +438,8 @@ export function createWorld(canvas, opts = {}){
   const trails = new THREE.LineSegments(trailGeo, new THREE.ShaderMaterial({
     vertexShader:`attribute vec4 aCol; varying vec4 vCol;
       void main(){ vCol = aCol; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
-    fragmentShader:`varying vec4 vCol; void main(){ gl_FragColor = vCol; }`,
+    uniforms:{uLift:trailU},
+    fragmentShader:`uniform float uLift; varying vec4 vCol; void main(){ gl_FragColor = vec4(vCol.rgb, min(1.0, vCol.a*uLift)); }`,
     transparent:true, depthWrite:false, blending:THREE.AdditiveBlending,
   }));
   trails.frustumCulled = false;
@@ -624,16 +631,36 @@ export function createWorld(canvas, opts = {}){
 
   // The vertical band free of chrome (header above, primary action below), as fractions of the canvas height. The
   // galaxy is centred in it. Measured from the page; the defaults match the phone layout.
-  W.band = {top:0.1, bottom:0.8};
+  // x: the middle of the free width (0.5 unless a panel takes one side).
+  W.band = {top:0.1, bottom:0.8, x:0.5};
   // The page reports the band as its chrome changes (main.js); read twice a second, never every frame.
   let bandProbe = null, bandAge = 1;
+  const followed = {body:null, p:new THREE.Vector3()};
   function readBand(dt){
     if(!bandProbe || (bandAge += dt) < 0.5) return;
     bandAge = 0;
     const b = bandProbe();
-    if(b && b.bottom - b.top > 0.2) W.band = b;
+    if(b && b.bottom - b.top > (W.mode === 'workshop' || rig.follow ? 0.05 : 0.2)) W.band = {x:0.5, ...b};
   }
   function bandShift(){ return -((W.band.top + W.band.bottom)/2 - 0.5); }
+  // A small screen rests on one system (phone-view.js) until the visitor asks for the whole galaxy; a timelapse and the
+  // booth always show all of it.
+  let whole = false, restingId = null, picked = false;   // picked: the visitor chose that system
+  W.small = () => !W.replay && !document.body.dataset.booth && isSmallScreen(W.vw, W.vh);
+  const ridesHome = () => !whole && W.small() && plan.anchors.length > 0;
+  function restingView(){
+    const members = new Map(), at = new Map(), far = [];
+    for(const [id, anchor] of plan.anchorOf) if(id !== anchor && anchor !== null) members.set(anchor, (members.get(anchor) ?? 0) + 1);
+    const kept = restingId;
+    restingId = restingSystem(plan.anchors, members, restingId);
+    if(restingId !== kept) picked = false;
+    const centre = anchorDisplay(restingId, new THREE.Vector3());
+    for(const [id, anchor] of plan.anchorOf) if(anchor === restingId && id !== anchor) at.set(id, drawn.get(id));
+    for(const q of at.values()) if(q) far.push(Math.hypot(q[0] - centre.x, q[2] - centre.z));
+    const el = camera.aspect < 0.9 ? 0.92 : 0.72, R = systemReach(far, LAYER.systemRadius);
+    const dist = fitSystem(R, el, Math.tan(vfov()/2), camera.aspect, {width:0.96, height:Math.max(0.3, W.band.bottom - W.band.top)*0.96});
+    return {target:centre, track:restingId, az:0.42, el, dist, shift:{x:0.5 - W.band.x, y:bandShift()}};
+  }
   function views(){
     const portrait = camera.aspect < 0.9;
     const elHome = portrait ? 0.95 : 0.7;
@@ -650,9 +677,12 @@ export function createWorld(canvas, opts = {}){
     const dist = Math.max(fitDisc(R, elHome, bandH)*HOME_FILL[portrait ? 'portrait' : 'landscape'], R*HOME_NEAR);
     const home = {target:new THREE.Vector3(0, 0, 0), az:0.42, el:elHome, dist, shift:{x:0, y:bandShift() + rimShift(R, elHome, dist)*RIM_LIFT}};
     W.homeDist = home.dist; rig.lim.dMax = Math.max(rig.lim.dMax, home.dist*1.6);
+    const small = isSmallScreen(W.vw, W.vh);
     return {
-      home,
-      workshop:{target:BENCH.clone(), az:0, el:0.16, dist:bd, shift: portrait ? {x:0, y:0.15} : {x:0.16, y:0.02}},
+      home:ridesHome() ? restingView() : home, wholeGalaxy:home,
+      // on a small screen the body stands in the room its name and controls leave, as measured
+      workshop:{target:BENCH.clone(), az:0, el:0.16, dist:small ? bd*benchRoom(W.band.bottom - W.band.top, portrait ? 0.36 : 0.62) : bd,
+        shift: small ? {x:0.5 - W.band.x, y:bandShift()} : portrait ? {x:0, y:0.15} : {x:0.16, y:0.02}},
       // Open Galaxy launches happen in one system's local frame; the camera rides with that system.
       launch:systemView(launchFrame.anchor ?? plan.fireId),
     };
@@ -676,6 +706,10 @@ export function createWorld(canvas, opts = {}){
   function systemView(id){
     const portrait = camera.aspect < 0.9;
     const el = portrait ? 0.86 : 0.62;
+    if(isSmallScreen(W.vw, W.vh)){
+      const dist = fitSystem(LAYER.systemRadius*1.05, el, Math.tan(vfov()/2), camera.aspect, {width:0.98, height:0.72});
+      return {target:anchorDisplay(id, new THREE.Vector3()), track:id, az:rig.goal.az, el, dist, shift:{x:0, y:portrait ? 0.06 : 0}};
+    }
     return {target:anchorDisplay(id, new THREE.Vector3()), track:id, az:rig.goal.az, el, dist:fitDisc(LAYER.systemRadius*1.25, el, 0.6), shift:{x:0, y: portrait ? 0.05 : 0.02}};
   }
   // la última vista de la galaxia que eligió el jugador (al irse al taller se recuerda)
@@ -724,6 +758,9 @@ export function createWorld(canvas, opts = {}){
     } else {
       if(rig.follow){
         const fp = rig.follow.root.position;
+        // the camera moves with the body and only closes the gap to it: chasing alone, it always trailed behind
+        if(followed.body === rig.follow){ _kp.subVectors(fp, followed.p); rig.goal.target.add(_kp); rig.target.add(_kp); }
+        followed.body = rig.follow; followed.p.copy(fp);
         rig.goal.target.lerp(fp, 1 - Math.exp(-dt*3));
       }
       // recién lanzado: durante 2 s la cámara lo mantiene en cuadro (sin centrarlo), después devuelve el control
@@ -778,7 +815,7 @@ export function createWorld(canvas, opts = {}){
     const scale = GALAXY_SCALE*(TYPE_SCALE[design.type] ?? 1)*(toy && design.meteor ? 0.5 : 1);
     body.root.scale.setScalar(scale0 || scale);
     body.scaleNow = 1;
-    const e = {id:sb.id, body, sb, design:{...body.d}, name, mine, born, maker, toy, scaleGoal:scale, scaleBase:scale0 || scale,
+    const e = {id:sb.id, body, sb, design:{...body.d}, name, mine, born, maker:publicMaker(maker), toy, scaleGoal:scale, scaleBase:scale0 || scale,
       dieAt: toy && life ? W.t + life : 0, dying:0,
       trail:{buf:new Float32Array(TRAIL_K*3), n:0, head:0, acc:0}};
     if(sb.comet) body.setComet(true);   // R8: la simulación decide quién puede ser cometa
@@ -965,34 +1002,54 @@ export function createWorld(canvas, opts = {}){
     W.dust.scale.setScalar(Math.max(0.35, W.galR/DUST_REF));
     rig.lim.dMax = Math.max(110, (W.homeDist || 0)*1.6);
     // the resting view keeps the whole galaxy as it grows, without a flight
-    if(homeAuto && W.mode === 'home' && !rig.follow && !rig.flight && (rig.track === null || rig.track === undefined) && !rig.keep){
+    if(homeAuto && W.mode === 'home' && !rig.follow && !rig.flight && (rig.track ?? null) === (ridesHome() ? restingId : null) && !rig.keep){
       const v = views().home;
-      rig.goal.target.lerp(v.target, 1 - Math.exp(-dt*1.5));
+      if(v.track === undefined) rig.goal.target.lerp(v.target, 1 - Math.exp(-dt*1.5));
+      rig.shiftGoal.x = v.shift.x;
       rig.goal.dist += (v.dist - rig.goal.dist)*(1 - Math.exp(-dt*1.5));
       rig.shiftGoal.y = v.shift.y;
     }
+    // the body whose card is open stands in the room the card leaves
+    if(rig.follow && W.mode === 'home' && !W.replay) rig.shiftGoal = {x:0.5 - W.band.x, y:bandShift()};
     void followSys;
   }
   function systemsInfo(){
     return plan.anchors.map(a => {
       const e = W.entries.find(x => x.id === a.id);
       let members = 0; for(const [id, anchor] of plan.anchorOf) if(anchor === a.id && id !== a.id && W.entries.some(x => x.id === id && !x.toy)) members++;
-      return {id:a.id, p:anchorDisplay(a.id, new THREE.Vector3()).toArray(), members, fire:a.kind === 'fogon', names:e ? [e.name] : [], nursery:!!e?.nursery, kinds:[a.kind]};
+      return {id:a.id, p:anchorDisplay(a.id, new THREE.Vector3()).toArray(), members, fire:a.kind === 'fogon', names:e ? [e.name] : [], nursery:e?.nursery ?? 0, room:roomOf(a.id), kinds:[a.kind]};
     });
+  }
+  // How many more bodies a star keeps for good (launch-point.js); a galaxy that cannot be launched into has no use for it.
+  function roomOf(id){
+    const host = sim.systems.find(s => s.prim.includes(id));
+    return host ? roomAt(sim, host) : 0;
+  }
+  // the star of the launch on the pad: is it the fire, and is it too full to keep a body of this type?
+  function launchStar(type){
+    const id = launchFrame.anchor ?? plan.fireId;
+    return {fire:id === plan.fireId, full:takesRoom(type) && !roomOf(id)};
   }
   function flyToSystem(id){
     if(!plan.byId.has(id)) return;
+    if(W.small()){ whole = false; restingId = id; picked = true; recenter(); return; }
     homeAuto = false;
     flyTo(systemView(id), RM ? 0.4 : 2);
   }
-  // the system a visitor launches from: the one they are looking at, or the fire
+  // the system a visitor launches from: the one they are looking at; if they chose none, the fire, or the star nearest
+  // to it that still has room when the fire has all its bodies
   function chooseFrame(){
-    const v = galaxyView && W.mode === 'workshop' ? galaxyView : {target:rig.goal.target, track:rig.track};
+    let v = galaxyView && W.mode === 'workshop' ? galaxyView : {target:rig.goal.target, track:rig.track};
+    // the system a small screen rests on was chosen for the visitor, not by them
+    if(ridesHome() && !picked && v.track === restingId) v = {target:new THREE.Vector3(), track:null};
     if(v.track !== null && v.track !== undefined && plan.byId.has(v.track)){ launchFrame.anchor = v.track; return; }
     let best = plan.fireId, d = Infinity;
     const q = new THREE.Vector3();
     if(v.target.length() > LAYER.innerRadius*0.5){
       for(const a of plan.anchors){ const dd = anchorDisplay(a.id, q).distanceTo(v.target); if(dd < d){ d = dd; best = a.id; } }
+    } else if(best !== undefined && best !== null && !roomOf(best)){
+      const fire = anchorDisplay(best, new THREE.Vector3());
+      for(const a of plan.anchors){ const dd = anchorDisplay(a.id, q).distanceTo(fire); if(dd < d && roomOf(a.id)){ d = dd; best = a.id; } }
     }
     launchFrame.anchor = best;
   }
@@ -1163,7 +1220,9 @@ export function createWorld(canvas, opts = {}){
     if(firstSky){ W.galR = galaxyRadius(plan); placeAll(); }
     if(jump) for(const e of W.entries) if(!e.toy)queueTrail(e);
     if(firstSky && W.mode === 'home' && !rig.follow) opening();
-    if(materialsChanged){renderReady=false;if(drawingStarted)void prepare();}
+    // a preparation still running will finish and draw; one that had finished must start again, even before the first
+    // drawing: a body arriving in between left the galaxy undrawn
+    if(materialsChanged){const restart=drawingStarted||renderReady;renderReady=false;if(restart)void prepare();}
     return W.entries.filter(e=>!e.toy);
   }
   function completeSharedLaunch(entry,res){
@@ -1174,8 +1233,8 @@ export function createWorld(canvas, opts = {}){
   }
   // The opening shows the whole galaxy from higher and farther, then settles into the resting view.
   function opening(){
-    const v = views().home;
-    snapTo({...v, az:v.az - 0.55, el:Math.min(1.32, v.el + 0.38), dist:v.dist*1.45});
+    const v = views().home, from = views().wholeGalaxy;
+    snapTo({...from, az:from.az - 0.55, el:Math.min(1.32, from.el + 0.38), dist:from.dist*(ridesHome() ? 1 : 1.45)});
     flyTo(v, 3.4);
     homeAuto = true;
   }
@@ -1295,7 +1354,7 @@ export function createWorld(canvas, opts = {}){
       W.benchBody.squash(.35);
       sparks(W.benchBody.root.position, '#fff1de', 22, 2.4);
     } else {
-      W.benchBody.squash(.12);
+      W.benchBody.squash(.12, undefined, true);
     }
     return kind;
   }
@@ -1443,7 +1502,7 @@ export function createWorld(canvas, opts = {}){
     unmapLocal([_ap.x, 0, _ap.z], k, _lo);
     let r = Math.hypot(_lo[0], _lo[2]);
     if(r < 1e-3){ const {fwd} = planeBasis(); _lo[0] = -fwd.x; _lo[2] = -fwd.z; r = 1; }
-    const rr = clamp(r, LAUNCH_RMIN, Math.min(LAUNCH_RMAX, 0.92*LAYER.systemRadius/k));
+    const rr = launchRadius(sim, launchHost(), _lo[0], _lo[2], Math.min(LAUNCH_RMAX, 0.92*LAYER.systemRadius/k), LAUNCH_RMIN);
     return out.set(_lo[0]/r*rr, 0, _lo[2]/r*rr);
   }
   function launchHost(){
@@ -1632,7 +1691,7 @@ export function createWorld(canvas, opts = {}){
       const d = Math.hypot(a.x-b.x, a.y-b.y);
       const ratio = pinch.d0 / Math.max(20, d);
       if(W.mode === 'workshop') benchZoom = clamp(pinch.dist0*ratio, 0.7, 1.45);
-      else { rig.goal.dist = clamp(pinch.dist0*ratio, rig.lim.dMin, rig.lim.dMax); emit('camera-user'); }
+      else { rig.goal.dist = clamp(pinch.dist0*ratio, rig.lim.dMin, rig.lim.dMax); noteZoomOut(); emit('camera-user'); }
       return;
     }
     if(!drag) return;
@@ -1685,7 +1744,7 @@ export function createWorld(canvas, opts = {}){
     if(aim.active){ aim.fine = clamp(aim.fine*Math.exp(-ev.deltaY*0.0012), 0.35, 3); aimUpdate(aim.cx, aim.cy); return; }
     const f = Math.exp(ev.deltaY*0.0012);
     if(W.mode === 'workshop') benchZoom = clamp(benchZoom*f, 0.7, 1.45);
-    else { rig.goal.dist = clamp(rig.goal.dist*f, rig.lim.dMin, rig.lim.dMax); emit('camera-user'); }
+    else { rig.goal.dist = clamp(rig.goal.dist*f, rig.lim.dMin, rig.lim.dMax); noteZoomOut(); emit('camera-user'); }
   }, {passive:false});
   let benchZoom = 1;
 
@@ -1719,7 +1778,7 @@ export function createWorld(canvas, opts = {}){
   }
   function focus(e){
     followSys = null;
-    if(!e){ rig.follow = null; return; }
+    if(!e){ rig.follow = null; followed.body = null; return; }
     rig.follow = e.body;
     rig.goal.dist = clamp(Math.max(9, e.body.visR*24), rig.lim.dMin, Math.max(rig.goal.dist*0.8, 12));
     rig.goal.el = clamp(rig.goal.el, 0.35, 0.8);
@@ -1731,9 +1790,12 @@ export function createWorld(canvas, opts = {}){
     _p.copy(v).project(camera);
     return {x:(_p.x*0.5 + 0.5)*W.vw, y:(-_p.y*0.5 + 0.5)*W.vh, behind:_p.z > 1};
   }
+  // a small screen draws every body, the stars too, a little larger: the same proportions among them, and each still well
+  // inside its orbit (the first is 2.6 units out)
+  const smallScale = () => isSmallScreen(W.vw, W.vh) ? SMALL_SCALE : 1;
   // seen from afar, a body keeps a readable symbol of its kind (finding-chart floor, in CSS pixels)
   function floorScale(e, symbols, tanH){
-    let scale = e.scaleBase;
+    let scale = e.scaleBase*(symbols && !e.toy ? smallScale() : 1);
     if(symbols){
       const unit = (e.body.sizeNow || 1)*e.body.baseR;
       const need = (TYPE_FLOOR[e.design.type] ?? 4)*2*camera.position.distanceTo(e.body.root.position)*tanH/W.vh;
@@ -1781,6 +1843,13 @@ export function createWorld(canvas, opts = {}){
     if(mode !== 'launch'){ aimCancel(); }
     rig.idle = 0;
   }
+  // a small screen: the whole galaxy, or back to one system
+  function showWhole(on){ whole = !!on; recenter(); }
+  // spreading out far enough on a small screen is asking for the whole galaxy
+  function noteZoomOut(){
+    if(!ridesHome() || rig.follow || rig.goal.dist < views().wholeGalaxy.dist*0.6) return;
+    whole = true; rig.track = null; rig.flight = null; rig.goal.target.set(0, 0, 0); rig.shiftGoal = {...views().home.shift};
+  }
   function recenter(){ homeAuto=true;followSys = null; bandAge = 1; readBand(0); flyTo(views().home, 1.4); }
   pad.scale.setScalar(0.7);
   // volver a la galaxia después de lanzar: sin vuelo de cámara, solo seguir al astro
@@ -1791,13 +1860,13 @@ export function createWorld(canvas, opts = {}){
   }
   function isOffHome(){
     const v = views().home;
-    return Math.abs(angDiff(rig.goal.az, v.az)) > 0.6 || Math.abs(rig.goal.el - v.el) > 0.3 || Math.abs(rig.goal.dist - v.dist)/v.dist > 0.35 || !!rig.follow || (rig.track !== null && rig.track !== undefined);
+    return Math.abs(angDiff(rig.goal.az, v.az)) > 0.6 || Math.abs(rig.goal.el - v.el) > 0.3 || Math.abs(rig.goal.dist - v.dist)/v.dist > 0.35 || !!rig.follow || (rig.track ?? null) !== (v.track ?? null);
   }
 
   /* ================================================================ bucle */
   const ctxBody = {dt:0, light:new THREE.Vector3(), sun:SUN, mode:'galaxy', rm:RM, aurora:0, px:1};
   let frames = 0, slowAcc = 0, slowN = 0;
-  let leanDt = 0;
+  let leanDt = 0, close = 0;   // close: how much a small screen shows one system (0..1)
   function frame(dtRaw){
 
     document.body.dataset.benchState=W.benchState;
@@ -1805,6 +1874,9 @@ export function createWorld(canvas, opts = {}){
     W.t += dt; timeU.value = W.t;
     if(W.shared) toySim.advance(dt); else sim.advance(dt);
     updateExtent(dt);
+    const closeUp = isSmallScreen(W.vw, W.vh) && !W.replay && (W.mode === 'workshop' || rig.follow || (rig.track ?? null) !== null) ? 1 : 0;
+    close += (closeUp - close)*(1 - Math.exp(-dt*2));
+    dimU.value = 1 - 0.7*close; trailU.value = 1 + 1.4*close;
     // marco baricéntrico: el Fogón se mece un poco cuando algo pesado lo acompaña
     if(W.shared && skyState.k >= 0) skyTick(dtRaw);
     placeAll();
@@ -1816,7 +1888,6 @@ export function createWorld(canvas, opts = {}){
     // a phone that still struggles at the lowest resolution (see the budget below) redraws the trails every third frame
     // and leaves out what cannot be seen on a body a few pixels wide
     const lean = W.lean, leanTurn = lean && frames % 3 !== 0; leanDt += dt;
-    if(!leanTurn) sampleTrails(leanDt);
     // aurora
     let aurAmp = 0;
     if(aurora){
@@ -1886,6 +1957,7 @@ export function createWorld(canvas, opts = {}){
     if(b && W.mode === 'workshop'){
       const v = views().workshop;
       rig.goal.dist = v.dist*benchZoom;
+      rig.shiftGoal = {...v.shift};
       if(!rig.flight) rig.goal.target.copy(BENCH);
     }
     // punto de lanzamiento: sigue a la mirada (salvo mientras se apunta); el anillo lo marca en el plano
@@ -1913,7 +1985,7 @@ export function createWorld(canvas, opts = {}){
     const flick = RM ? 0 : (Math.sin(W.t*2.3)*0.5 + Math.sin(W.t*5.1 + 1)*0.3)*0.03;
     const k = clamp(f.sq.x, -0.4, 0.5);
     // the founding star keeps a readable symbol from across the galaxy too
-    const fk = Math.max(FIRE_CORE, FIRE_FLOOR*2*camera.position.distanceTo(SUN)*tanH/W.vh/1.25);
+    const fk = Math.max(FIRE_CORE*smallScale(), FIRE_FLOOR*2*camera.position.distanceTo(SUN)*tanH/W.vh/1.25);
     f.core.scale.set((1 - k*0.4 + flick)*fk, (1 + k + flick)*fk, (1 - k*0.4 + flick)*fk);
     f.g1.material.opacity = 0.85 + flick*3;
     // its glow and rays keep their proportion to the core, so from afar it still reads as the brightest star; close
@@ -1934,7 +2006,9 @@ export function createWorld(canvas, opts = {}){
     burstPts.visible = anyB;
     if(anyB){ burstGeo.attributes.position.needsUpdate = true; burstGeo.attributes.aLife.needsUpdate = true; burstGeo.attributes.aCol.needsUpdate = true; }
 
-    if(!leanTurn){ writeTrails(); leanDt = 0; }
+    // once every body stands where this frame draws it: a point kept from the last frame's place, against this frame's
+    // star, is off by the galaxy's own turn, and a slow phone drew spikes
+    if(!leanTurn){ sampleTrails(leanDt); writeTrails(); leanDt = 0; }
     updatePings(dtRaw);
     readBand(dtRaw);
     updateRig(dt);
@@ -1999,7 +2073,7 @@ export function createWorld(canvas, opts = {}){
       it.id = e.id;
       it.text = m && m.name ? m.name : '';
       it.anon = !m || !!m.anon || !m.name;
-      it.nursery = !!e.nursery;
+      it.nursery = e.nursery || 0;
       it.x = pr.x; it.y = pr.y;
       it.depth = clamp((dist - 4)/(rig.lim.dMax*1.4), 0, 1);
       it.radius = dist > near ? pxRadius(pos, e.body.visR) : 0;
@@ -2026,9 +2100,10 @@ export function createWorld(canvas, opts = {}){
     // where each body is drawn (CSS pixels) and the free band it is framed in (fractions of the canvas height)
     discBoxes: () => W.entries.filter(e => !e.toy).map(e => { const p = project(e.body.root.position); return {x:p.x, y:p.y, r:pxRadius(e.body.root.position, e.body.visR)}; }),
     freeBand: () => ({...W.band, vh:W.vh}),
+    showWhole, isSmall: W.small, ridesHome,
     cameraState:()=>({az:rig.az,el:rig.el,dist:rig.dist,goal:{az:rig.goal.az,el:rig.goal.el,dist:rig.goal.dist},shift:{...rig.shift},band:{...W.band},mode:W.mode,homeAuto,home:views().home.dist}),
     applySharedState, completeSharedLaunch, failSharedLaunch,
-    addEntry, removeEntry, orbitOf, systemsInfo, flyToSystem, serialize, loadGalaxy, setBenchDesign, moveBenchToPad, moveBenchBack, startAurora, sparks, warm,
+    addEntry, removeEntry, orbitOf, systemsInfo, launchStar, flyToSystem, serialize, loadGalaxy, setBenchDesign, moveBenchToPad, moveBenchBack, startAurora, sparks, warm,
     enterToss, exitToss, loadToy,
     paintSky, setMotion, setQuality, labelItems,
     // para las pruebas (tools/): poner la cámara en un ángulo y una distancia exactos

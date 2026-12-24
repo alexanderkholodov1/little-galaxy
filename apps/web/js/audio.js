@@ -28,7 +28,12 @@ export function createAudio(){
     comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -16; comp.knee.value = 12; comp.ratio.value = 3; comp.attack.value = 0.01; comp.release.value = 0.3;
     master = ctx.createGain(); master.gain.value = 0.85;
-    master.connect(comp); comp.connect(ctx.destination);
+    master.connect(comp);
+    // At the default volumes the music measured -37 dBFS on average, too quiet for a phone in a room. The whole mix is raised
+    // at the end, after everyone's own volumes, and a limiter keeps the loudest moments from distorting.
+    const loud = ctx.createGain(), limit = ctx.createDynamicsCompressor(); loud.gain.value = 4;
+    limit.threshold.value = -5; limit.knee.value = 0; limit.ratio.value = 20; limit.attack.value = 0.002; limit.release.value = 0.12;
+    comp.connect(loud); loud.connect(limit); limit.connect(ctx.destination);
     sfx = ctx.createGain(); sfx.gain.value = 0.9*A.sfxVol/.8; sfx.connect(master);
     // la música la gobierna js/music.js (fundidos, volumen, piezas): este bus queda a la unidad
     music = ctx.createGain(); music.gain.value = 1; music.connect(master);

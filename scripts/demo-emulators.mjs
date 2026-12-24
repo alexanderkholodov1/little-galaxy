@@ -1,12 +1,13 @@
 import net from 'node:net';
 import { spawn } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
+import { quietEnv } from './quiet-java.mjs';
 
 function startProcess(command, args, env = {}) {
     // pnpm run supplies its JS entry: use Node to preserve arguments and paths on Windows.
     const pnpmEntry = command === 'pnpm' && process.env.npm_execpath;
     const child = spawn(pnpmEntry ? process.execPath : command, pnpmEntry ? [pnpmEntry, ...args] : args, {
-      stdio: 'inherit', shell: process.platform === 'win32' && !pnpmEntry, env: { ...process.env, ...env },
+      stdio: 'inherit', shell: process.platform === 'win32' && !pnpmEntry, env: { ...process.env, ...env }, windowsHide: true,
     });
   const done = new Promise((resolve, reject) => {
     child.once('error', reject);
@@ -100,7 +101,8 @@ export async function waitForDemoPorts() {
 }
 export async function runDemo(command, env = {}) {
   await waitForDemoPorts();
-  const demoEnv = { JAVA_TOOL_OPTIONS: '-Xmx512m', ...env };
+  // On Windows, Firebase's Java opens a console over whatever the owner is doing, unless the real Java is found first.
+  const demoEnv = { ...quietEnv(), JAVA_TOOL_OPTIONS: '-Xmx512m', ...env };
   if (process.platform === 'win32') {
     if (!(await portFree(4400))) throw new Error('Demo emulator hub port 4400 is busy. Stop the existing emulators before running this suite.');
     return runWindowsDemo(command, demoEnv);
