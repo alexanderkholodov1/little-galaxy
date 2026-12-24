@@ -202,7 +202,22 @@ async function boot(){
   // actions and panels, as they are on screen right now (layers and panels change it). A recorded sky's primary
   // action is a link styled as the main button, so it counts by its class.
   world.setBandProbe(() => {
-    const h = innerHeight; let top = 0, bottom = h;
+    const h = innerHeight, w = innerWidth; let top = 0, bottom = h;
+    const box = s => { const el = $(s); return el && el.checkVisibility({opacityProperty:false, visibilityProperty:true}) ? el.getBoundingClientRect() : null; };
+    labels?.setObstacles(chromeBoxes());
+    paintWhole();
+    if(world.isSmall()){
+      // the title screen: the star shines beside the words (above them, or to the right on a phone on its side)
+      const words = document.querySelector('.welcome:not(.gone) .welcome-in')?.getBoundingClientRect();
+      if(words) return w > h ? {top:0.06, bottom:0.94, x:(words.right + w)/2/w} : {top:0.05, bottom:Math.max(0.3, words.top/h - 0.02)};
+      if(S.mode === 'workshop'){
+        const sheet = box('#wsSheet'), name = box('#nameBtn'), hint = box('#wsHint');
+        if(sheet && name){
+          const beside = sheet.left > w*0.3;
+          return {top:Math.max(name.bottom, !beside && hint ? hint.bottom : 0)/h, bottom:beside ? (hint ? hint.top/h : 0.96) : sheet.top/h, x:beside ? sheet.left/2/w : 0.5};
+        }
+      }
+    }
     for(const el of document.querySelectorAll('#hud button, #hud .cta, #hud .pill, #hud .chip, .glass')){
       const r = el.getBoundingClientRect();
       // a tall element is a card or dialog over the galaxy, unless it is a sheet anchored to the bottom edge
@@ -912,6 +927,11 @@ function wireWorldEvents(){
   for(const k of ['capture', 'sling', 'assist']) world.on(k, e => { if(e.mine && !flightOf(e)) toast(t('galaxy.toast.' + k, {name:e.name}), 'comet'); });
   world.on('impact', (e, x) => audio.impact && audio.impact(x.effect, x.speed));
   world.on('kiss', (e, x) => audio.impact && audio.impact(x && x.snuggle ? 'sparkle' : 'storm', 2));
+  // a small screen: one button goes between one system and the whole galaxy
+  $('#btnWhole').addEventListener('click', () => {
+    audio.tap(1); closeFocus(); closeSystems();
+    world.showWhole(!wantsNear()); $('#btnRecenter').hidden = true; audio.whoosh(.6); paintWhole();
+  });
   world.on('tap-body', e => {
     audio.pet(e.design);
     if(S.mode === 'home'){ world.focus(e); openFocus(e); $('#btnRecenter').hidden = false; }
@@ -955,6 +975,24 @@ function showResult(kind, e){
 
 /* sistemas: cuando la galaxia tiene más de uno, quien llega elige desde cuál lanzar (R5) */
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;'}[c]));
+const wantsNear = () => !world.ridesHome() && !world.isOffHome();
+function paintWhole(){
+  const b = $('#btnWhole'), small = world.isSmall() && document.body.dataset.skyReady === 'true';
+  document.body.toggleAttribute('data-small', world.isSmall());
+  if(b.hidden === small) b.hidden = !small;
+  const text = t(wantsNear() ? 'home.near' : 'home.recenter');
+  if($('#wholeTxt').textContent !== text) $('#wholeTxt').textContent = text;
+}
+// what stands over the sky right now: no name is drawn under it
+function chromeBoxes(){
+  const out = [];
+  for(const el of document.querySelectorAll('#brand, #hud button, #hud a, #hud .glass, #timeRuler, .gesture-hint:not(.done)')){
+    if(!el.checkVisibility({opacityProperty:true, visibilityProperty:true})) continue;
+    const r = el.getBoundingClientRect();
+    if(r.width > 1 && r.height > 1) out.push({l:r.left - 4, r:r.right + 4, t:r.top - 4, b:r.bottom + 4});
+  }
+  return out;
+}
 function updateSystems(force){
   if(!world) return;
   const list = world.systemsInfo();

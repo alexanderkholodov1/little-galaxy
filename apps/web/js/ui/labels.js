@@ -9,6 +9,7 @@ export function createLabels({root, t}) {
   const ctx = document.createElement('canvas').getContext('2d');
   const coarse = matchMedia('(pointer: coarse)');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  let obstacles = [];
   const records = new Map(), pool = [], metrics = new Map();
   let width = 0, height = 0, phone = false, mode = 'auto', disposed = false;
   let pointer = null, touchInput = false, last = null, fontSize = 12.5, family = '', generation = 0;
@@ -87,6 +88,7 @@ export function createLabels({root, t}) {
       r.nextBox={l:item.x-r.w/2, r:item.x+r.w/2, t:y-fontSize*1.5-4, b:y+2};
       r.center=(item.x-width/2)**2+(item.y-height/2)**2;
       if (r.nextBox.l<0 || r.nextBox.r>width || r.nextBox.t<0 || r.nextBox.b>height) continue;
+      if (!item.focus && obstacles.some(o=>overlaps(r.nextBox,o))) continue;
       if (mode==='none' || (mode==='mine' && !item.mine)) continue;
       candidates.push(r);
     }
@@ -120,7 +122,7 @@ export function createLabels({root, t}) {
       r.x=r.item.x; r.y=r.item.y-Math.max(0,r.item.radius)-6;
     }
     for (const [id,r] of records) {
-      const target=r.want ? (r.strong ? .95 : (r.item.anon ? .6 : .74)*(1-.35*r.item.depth)) : 0;
+      const target=r.want ? (r.strong ? .95 : (phone ? (r.item.anon ? .82 : .95) : (r.item.anon ? .6 : .74))*(1-(phone ? .15 : .35)*r.item.depth)) : 0;
       if (r.target!==target) {
         r.target=target; r.from=r.alpha; r.since=now-dt;
         r.duration=reduce ? 80 : target>r.alpha ? 160 : 200;
@@ -136,6 +138,8 @@ export function createLabels({root, t}) {
   }
   return {
     update,
+    // boxes of the page's own controls ({l, r, t, b} in CSS pixels): a name never runs under them
+    setObstacles(boxes) { obstacles = boxes; },
     setMode(value) { if (!['auto','all','mine','none'].includes(value)) throw new TypeError('Unknown label mode'); mode=value; },
     setPointer(x,y,isTouch=false) {
       if (touchInput!==!!isTouch) { touchInput=!!isTouch; refresh(); }
