@@ -13,6 +13,9 @@
 - The link to the fair no longer reads as an event still to come.
 - Fixed a problem where a body stretched too much while its size changed.
 - Fixed a problem where the title screen's button opened with a focus ring.
+- Fixed a problem where the result of an earlier launch could appear over a new one.
+- The sound is louder at every volume, with a limiter that keeps it from distorting.
+- On a phone on its side, the workshop's controls sit beside the body instead of over it.
 - Development: the local emulators open no window on Windows (`scripts/quiet-java.mjs`).
 - The simulation and the live kernel are the same as in 1.1.0: no body moves with this version.
 
