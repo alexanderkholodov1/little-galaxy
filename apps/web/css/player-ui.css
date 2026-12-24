@@ -41,10 +41,9 @@
   color:var(--crema);opacity:.55;text-shadow:0 0 20px color-mix(in srgb, var(--brasa) 45%, transparent),
                                        0 0 60px color-mix(in srgb, var(--brasa) 22%, transparent);
 }
-.pu-preview-name.pu-ghost{
-  opacity:.28;text-shadow:none;color:color-mix(in srgb, var(--crema) 60%, transparent);
-}
-.pu-preview.pu-anon .pu-preview-name{opacity:.42;text-shadow:0 0 20px color-mix(in srgb, var(--celeste) 40%, transparent)}
+/* the sample nickname: quieter than a real one, and still legible */
+.pu-preview-name.pu-ghost{color:var(--crema-2);opacity:.8;text-shadow:none}
+.pu-preview.pu-anon .pu-preview-name{opacity:.8;text-shadow:0 0 20px color-mix(in srgb, var(--celeste) 40%, transparent)}
 .pu-pv-mark{display:block;width:52px;height:34px;margin:2px 0 4px;opacity:.6}
 .pu-pv-mark svg{width:100%;height:100%}
 @media (prefers-reduced-motion:no-preference){

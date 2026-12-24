@@ -677,3 +677,8 @@ html[data-ui-theme=light] .ctl-tab[aria-selected="true"]{color:#fff8ec}
   .home-footer #galaxyVisits{position:fixed;top:calc(66px + var(--st));right:calc(14px + env(safe-area-inset-right));bottom:auto;max-width:250px}
   body[data-recorded="true"] .home-footer #galaxyVisits{right:auto;max-width:none}
 }
+/* narrow controls: the five colours keep one row under their label */
+@media (max-width:359px), (max-height:500px) and (min-width:600px) and (max-width:799px){
+  .ctl:has(> .sws){grid-template-columns:1fr;gap:4px}
+  .sws{gap:4px;flex-wrap:nowrap}
+}

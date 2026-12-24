@@ -169,6 +169,12 @@ export async function assertBodiesInBand(page, state) {
     const top = frame.band.top*frame.band.vh, bottom = frame.band.bottom*frame.band.vh;
     const main = [...document.querySelectorAll('#openTimelapse, #timeRuler')].filter(el => el.checkVisibility()).map(el => el.getBoundingClientRect().top);
     if (main.length && bottom > Math.min(...main) + 1) return `the band ends at ${Math.round(bottom)}px, below the main control at ${Math.round(Math.min(...main))}px`;
+    // a phone rests on one system seen up close (2026-12-24): what holds there is that its bodies can be seen
+    if (document.querySelector('#btnWhole')?.checkVisibility()) {
+      const inside = frame.discs.filter(d => d.x > 0 && d.x < window.innerWidth && d.y > top && d.y < bottom).map(d => 2*d.r);
+      const largest = Math.max(0, ...inside);
+      return largest >= 8 ? 'inside' : `the largest of ${inside.length} bodies in the band is ${largest.toFixed(1)}px across`;
+    }
     const outside = frame.discs.filter(d => d.y - d.r < top || d.y + d.r > bottom).map(d => `${Math.round(d.y)}±${Math.round(d.r)}px`);
     return outside.length > frame.discs.length*0.4 ? `outside ${Math.round(top)}-${Math.round(bottom)}px: ${outside.join(', ')}` : 'inside';
   }), {message: `${state}: most bodies inside the free band`, timeout: 15000}).toBe('inside');

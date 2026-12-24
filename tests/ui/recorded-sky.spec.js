@@ -5,7 +5,8 @@ import {enter} from './galaxy-fixture.js';
 import {localOnly} from './admin-helper.js';
 import {seedRecordedSky} from './recorded-fixture.js';
 let fixture;
-test.beforeAll(async()=>{fixture=await seedRecordedSky();});
+// The fixture simulates the six hours of the fair: 25 s on GitHub's machine, over 90 s on the laptop.
+test.beforeAll(async()=>{test.setTimeout(240000);fixture=await seedRecordedSky();});
 for(const profile of [{name:'laptop',width:1280,height:800,rate:1},{name:'phone-proxy',width:390,height:844,rate:4}]){
  test(`a certified six-hour fair opens and seeks on ${profile.name}`,async({browser},info)=>{
   const context=await browser.newContext({viewport:{width:profile.width,height:profile.height},isMobile:profile.rate>1,hasTouch:profile.rate>1});
@@ -19,6 +20,8 @@ for(const profile of [{name:'laptop',width:1280,height:800,rate:1},{name:'phone-
    await expect.poll(()=>page.evaluate(()=>window.__fog.world.entries.filter(e=>!e.toy).length)).toBe(21);
    // The resting view is close by his decision (2026-12-21): most bodies are on screen, and zooming out reaches them all.
    const onScreen=()=>page.evaluate(()=>{const w=window.__fog.world,all=w.entries.filter(e=>!e.toy);return all.filter(e=>{const p=w.project(e.body.root.position);return !p.behind&&p.x>=0&&p.x<=window.innerWidth&&p.y>=0&&p.y<=window.innerHeight;}).length;});
+   // A phone rests on one system seen up close (2026-12-24); its button shows the whole galaxy.
+   if(profile.width<600)await page.locator('#btnWhole').click();
    await expect.poll(onScreen).toBeGreaterThanOrEqual(11);
    await page.mouse.move(profile.width/2,profile.height*.4);
    await expect.poll(async()=>{await page.mouse.wheel(0,600);return onScreen();}).toBe(21);
