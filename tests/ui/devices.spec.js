@@ -84,3 +84,22 @@ for (const [index, [width, height]] of sizes.entries()) {
     });
   }
 }
+
+// Until 1.1.1 a phone drew the 3D scene at one pixel per CSS pixel, without smoothing: the browser stretched it and every
+// edge showed steps, while the text around it stayed sharp. No other check opens a dense screen.
+test(`${engine} dense phone draws the 3D scene sharp`, async ({browser}) => {
+  const id = await seedGalaxy();
+  const context = await browser.newContext({viewport: {width: 412, height: 745}, deviceScaleFactor: 2.625, reducedMotion: 'reduce', hasTouch: true,
+    ...(engine !== 'firefox' ? {isMobile: true} : {})});
+  try {
+    await localOnly(context);
+    const page = await context.newPage();
+    await page.goto(`/little-galaxy/?galaxy=${id}&lang=en`);
+    await expect(page.locator('body')).toHaveAttribute('data-sky-ready', 'true', {timeout: 90000});
+    const drawn = await page.locator('#world').evaluate(canvas => ({ratio: canvas.width/canvas.clientWidth,
+      smooth: canvas.getContext('webgl2').getContextAttributes().antialias}));
+    // auto may already have lowered a slow machine, never below 1.5
+    expect(drawn.ratio).toBeGreaterThanOrEqual(1.49);
+    if (engine === 'chromium') expect(drawn.smooth).toBe(true);
+  } finally { await context.close(); }
+});

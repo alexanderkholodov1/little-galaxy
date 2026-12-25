@@ -116,8 +116,9 @@ avoids unchanged drawing-buffer resets. Six baked 512px linear cubemap faces
 replace procedural sky generation; source and asset hashes are unit-gated, and the
 retained bake differs by 0/255 in six-direction comparisons. Public reads overlap
 with authentication and early renderer setup; private membership follows the first
-drawn frame. Audio starts on demand, glass bounds are cached, and pixel ratio is
-capped at 1.5 (1 on coarse pointers). Physics, names, layout and animation durations
+drawn frame. Audio starts on demand, glass bounds are cached, and the scene
+is drawn at the density of the screen, up to 3 and 4.5 million pixels, with antialiasing
+(`integration/pixel-ratio.js`; the earlier cap of 1 on phones showed pixels). Physics, names, layout and animation durations
 are unchanged by calibration.
 
 ## Phone loading follow-up, 2026-10-29

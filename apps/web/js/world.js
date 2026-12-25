@@ -5,6 +5,7 @@ import {LAYER, planGalaxy, physicalHosts, placeGalaxy, systemScales, anchorAt, g
 import {publicMaker} from '@little-galaxy/shared';
 import {launchRadius, roomAt, takesRoom} from '../integration/launch-point.js';
 import {SMALL_SCALE, benchRoom, fitSystem, isSmallScreen, restingSystem, systemReach} from '../integration/phone-view.js';
+import {pixelRatio} from '../integration/pixel-ratio.js';
 import {restoreCoordinates} from '../integration/replay-coordinates.js';
 import {Sim, predict, elements, propagate} from './sim/index.js';
 import {Body, GALAXY_SCALE, TYPE_INFO, glowTex, raysTex, sprite, NOISE, mulberry} from './bodies.js';
@@ -58,7 +59,7 @@ export function preloadSky(){
 }
 
 export function createRenderer(canvas){
-  const renderer = new THREE.WebGLRenderer({canvas, antialias:false, powerPreference:'high-performance'});
+  const renderer = new THREE.WebGLRenderer({canvas, antialias:true, powerPreference:'high-performance'});
   renderer.debug.checkShaderErrors = !import.meta.env.PROD;
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
   renderer.setClearColor('#0d1018', 1);
@@ -78,8 +79,7 @@ export function createWorld(canvas, opts = {}){
   const emit = (ev, ...a) => {if(ev==='camera-user'){homeAuto=false;if(document.body.dataset.galaxyDrawn==='true'){if(document.body.dataset.galaxyInteractive!=='true')performance.mark('galaxy-input');document.body.dataset.galaxyInteractive='true';}}(listeners[ev] || []).forEach(fn => fn(...a));};
   const W = {renderer, scene, camera, sim, entries:[], mode:'home', t:0, px:1, rm:RM, fps:60, owner:'local', galacticClock:null, frozenSky:false};
   sim.budget.galaxyBodies = MAX_BODIES - TOY_MAX - 2;
-  const pixelCap=matchMedia('(pointer: coarse)').matches?1:1.5;
-  let dprCap=Math.min(window.devicePixelRatio||1,pixelCap);
+  let quality = 'auto', detail = 1;   // detail: auto lowers it on a device that cannot keep up
 
   /* ------------------------------------------------------------ el fondo: profundidad sin superficie (R1)
      Antes era una esfera de 700 con textura (BackSide): de lejos se leía como cúpula, con costura y polos.
@@ -321,14 +321,14 @@ export function createWorld(canvas, opts = {}){
     geo.setAttribute('aCol', new THREE.BufferAttribute(col,3));
     geo.setAttribute('aSize', new THREE.BufferAttribute(sz,1));
     const mat = new THREE.ShaderMaterial({
-      uniforms:{uTime:timeU, uProj:projU, uRot:rmUni(0, 1), uPattern:{value:0}, uRef:{value:DUST_REF}, uDim:dimU},
-      vertexShader:`attribute vec3 aCol; attribute float aSize; uniform float uTime, uProj, uRot, uPattern, uRef, uDim; varying vec3 vCol; varying float vA;
+      uniforms:{uTime:timeU, uProj:projU, uRot:rmUni(0, 1), uPattern:{value:0}, uRef:{value:DUST_REF}, uDim:dimU, uPx:pxU},
+      vertexShader:`attribute vec3 aCol; attribute float aSize; uniform float uTime, uPx, uProj, uRot, uPattern, uRef, uDim; varying vec3 vCol; varying float vA;
         void main(){
           vec3 p = position; float r = length(p.xz)/uRef;
           float a = uRot*uPattern;
           float c = cos(a), s = sin(a); p.xz = mat2(c, s, -s, c)*p.xz;
           vec4 mv = modelViewMatrix*vec4(p,1.0); gl_Position = projectionMatrix*mv;
-          gl_PointSize = clamp(aSize*0.6*uProj/-mv.z, 0.8, 14.0);
+          gl_PointSize = clamp(aSize*0.6*uProj/-mv.z, 0.8*uPx, 14.0*uPx);
           vCol = aCol; vA = 0.55*uDim*smoothstep(1.05, 0.72, r);
         }`,
       fragmentShader:`varying vec3 vCol; varying float vA;
@@ -408,15 +408,15 @@ export function createWorld(canvas, opts = {}){
     geo.setAttribute('aPh', new THREE.BufferAttribute(ph,1));
     geo.setAttribute('aSp', new THREE.BufferAttribute(sp,1));
     const mat = new THREE.ShaderMaterial({
-      uniforms:{uTime:timeU, uProj:projU, uOn:rmUni(0, 1)},
-      vertexShader:`attribute float aPh; attribute float aSp; uniform float uTime, uProj, uOn; varying float vA; varying float vT;
+      uniforms:{uTime:timeU, uProj:projU, uOn:rmUni(0, 1), uPx:pxU},
+      vertexShader:`attribute float aPh; attribute float aSp; uniform float uPx, uTime, uProj, uOn; varying float vA; varying float vT;
         void main(){
           float t = fract(aPh + uTime*aSp);
           vec3 d = normalize(position);
           float sw = t*3.0 + aPh*6.28;
           vec3 p = d*(1.3 + t*3.8) + vec3(sin(sw)*0.4, t*t*3.2, cos(sw)*0.4);
           vec4 mv = modelViewMatrix*vec4(p,1.0); gl_Position = projectionMatrix*mv;
-          gl_PointSize = clamp((1.0 - t)*0.2*uProj/-mv.z, 0.0, 12.0);
+          gl_PointSize = clamp((1.0 - t)*0.2*uProj/-mv.z, 0.0, 12.0*uPx);
           vA = sin(3.14159*t) * (0.6 + 0.4*sin(uTime*9.0 + aPh*40.0)) * uOn; vT = t;
         }`,
       fragmentShader:`varying float vA; varying float vT;
@@ -521,10 +521,10 @@ export function createWorld(canvas, opts = {}){
   burstGeo.setAttribute('aLife', new THREE.BufferAttribute(burst.life,1).setUsage(THREE.DynamicDrawUsage));
   burstGeo.setAttribute('aCol', new THREE.BufferAttribute(burst.col,3).setUsage(THREE.DynamicDrawUsage));
   const burstPts = new THREE.Points(burstGeo, new THREE.ShaderMaterial({
-    uniforms:{uProj:projU},
-    vertexShader:`attribute float aLife; attribute vec3 aCol; uniform float uProj; varying float vA; varying vec3 vCol;
+    uniforms:{uProj:projU, uPx:pxU},
+    vertexShader:`attribute float aLife; attribute vec3 aCol; uniform float uProj, uPx; varying float vA; varying vec3 vCol;
       void main(){ vec4 mv = modelViewMatrix*vec4(position,1.0); gl_Position = projectionMatrix*mv;
-        gl_PointSize = clamp(aLife*0.3*uProj/-mv.z, 0.0, 24.0); vA = aLife; vCol = aCol; }`,
+        gl_PointSize = clamp(aLife*0.3*uProj/-mv.z, 0.0, 24.0*uPx); vA = aLife; vCol = aCol; }`,
     fragmentShader:`varying float vA; varying vec3 vCol;
       void main(){ float d = length(gl_PointCoord-0.5); gl_FragColor = vec4(vCol, smoothstep(0.5,0.0,d)*vA); }`,
     transparent:true, depthWrite:false, blending:THREE.AdditiveBlending,
@@ -549,7 +549,7 @@ export function createWorld(canvas, opts = {}){
      levanta una cortina: base brasa, cuerpo menta, copa celeste. Las chispas fluyen de verdad
      (se ve el movimiento) y la ola crece de un extremo al otro antes de apagarse. */
   const AUR_N = RM ? 4800 : 9000;
-  const aurU = {uTime:timeU, uProj:projU, uProg:{value:0}, uAmp:{value:0}, uRM:rmUni(1, 0)};
+  const aurU = {uTime:timeU, uPx:pxU, uProj:projU, uProg:{value:0}, uAmp:{value:0}, uRM:rmUni(1, 0)};
   {
     const rnd = mulberry(99);
     const u = new Float32Array(AUR_N), v = new Float32Array(AUR_N), r = new Float32Array(AUR_N), rib = new Float32Array(AUR_N);
@@ -563,7 +563,7 @@ export function createWorld(canvas, opts = {}){
     const mat = new THREE.ShaderMaterial({
       uniforms:aurU,
       vertexShader:`attribute float aU; attribute float aV; attribute float aR; attribute float aRib;
-        uniform float uTime, uProj, uProg, uAmp, uRM; varying float vA; varying vec3 vCol;
+        uniform float uTime, uPx, uProj, uProg, uAmp, uRM; varying float vA; varying vec3 vCol;
         void main(){
           float ph = aRib*2.094;
           float t = uTime;
@@ -585,7 +585,7 @@ export function createWorld(canvas, opts = {}){
           vec4 mv = modelViewMatrix*vec4(p, 1.0);
           gl_Position = projectionMatrix*mv;
           bool spark = aR > 0.95;
-          gl_PointSize = clamp((spark ? 0.38 : 0.16 + aR*0.19)*uProj/-mv.z, 2.0, spark ? 15.0 : 10.0);
+          gl_PointSize = clamp((spark ? 0.38 : 0.16 + aR*0.19)*uProj/-mv.z, 2.0*uPx, (spark ? 15.0 : 10.0)*uPx);
           // la ola: crece de un extremo de la cinta al otro
           float head = uRM > 0.5 ? 2.0 : uProg*2.3;
           float win = smoothstep(head, head - 0.24, u) * smoothstep(0.0, 0.07, u) * smoothstep(1.0, 0.9, u);
@@ -1811,7 +1811,8 @@ export function createWorld(canvas, opts = {}){
     const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight;
     W.vw = w; W.vh = h;
     const size=renderer.getSize(new THREE.Vector2());
-    if(size.x!==w||size.y!==h||renderer.getPixelRatio()!==dprCap)renderer.setDrawingBufferSize(w,h,dprCap);
+    const ratio=pixelRatio({device:window.devicePixelRatio,width:w,height:h,quality,detail});
+    if(size.x!==w||size.y!==h||renderer.getPixelRatio()!==ratio)renderer.setDrawingBufferSize(w,h,ratio);
     camera.aspect = w/h;
     camera.fov = w/h < 0.9 ? 52 : 46;
     camera.updateProjectionMatrix();
@@ -2021,12 +2022,12 @@ export function createWorld(canvas, opts = {}){
 
     // presupuesto: si el teléfono sufre, bajamos resolución (una vez por escalón)
     frames++;
-    if(dtRaw > 0 && !document.hidden){ slowAcc += dtRaw; slowN++; }
+    if(dtRaw > 0 && !document.hidden){ slowAcc += Math.min(dtRaw, .1); slowN++; }
     if(slowN >= 90){
       const avg = slowAcc/slowN; slowAcc = 0; slowN = 0;
       if(avg > 0.026 && quality === 'auto'){
-        if(dprCap > 1){ dprCap = Math.max(1, dprCap - .25); resize(); }
-        else W.lean = true;
+        const before = W.px; detail *= .8; resize();
+        if(W.px === before) W.lean = true;
       }
     }
     W.fps += ((dtRaw > 0 ? 1/dtRaw : 60) - W.fps)*0.05;
@@ -2044,12 +2045,9 @@ export function createWorld(canvas, opts = {}){
     RM = W.rm = ctxBody.rm = !!rm;
     for(const [u, calm, full] of rmU) u.value = RM ? calm : full;
   }
-  // Fixed device caps apply to every quality setting; auto can reduce a high-density display.
-  let quality = 'auto';
   function setQuality(q){
     quality = q === 'low' || q === 'high' ? q : 'auto';
-    const dpr = window.devicePixelRatio || 1;
-    dprCap=Math.min(dpr,quality==='low'?1:pixelCap);
+    detail = 1;
     W.lean = quality === 'low';
     resize();
   }
