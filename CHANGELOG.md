@@ -2,10 +2,11 @@
 
 ## 1.1.2 — a sharp 3D scene on every screen, 2026-12-25
 
-- Fixed a problem where the 3D scene looked pixelated, above all on phones: it is now drawn at the density of the screen,
-  with smooth edges, on phones and computers. Sizes do not change.
+- Fixed a problem where the 3D scene looked pixelated, above all on phones: it is now drawn for the density of each screen,
+  with smooth edges, on phones, tablets and computers.
+- Orbits and the slingshot are smooth lines, as thick on a phone as on a computer.
 - The automatic quality lowers the detail on a slow device without going back to visible pixels. High always draws at the
-  density of the screen, and Light keeps the fewest pixels.
+  density of the screen, up to 3, and Light draws the fewest pixels that still look smooth.
 
 ## 1.1.1 — the galaxy up close on phones, and launches that find their orbit, 2026-12-24
 

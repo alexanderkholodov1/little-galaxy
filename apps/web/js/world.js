@@ -6,6 +6,7 @@ import {publicMaker} from '@little-galaxy/shared';
 import {launchRadius, roomAt, takesRoom} from '../integration/launch-point.js';
 import {SMALL_SCALE, benchRoom, fitSystem, isSmallScreen, restingSystem, systemReach} from '../integration/phone-view.js';
 import {pixelRatio} from '../integration/pixel-ratio.js';
+import {screenLines} from '../integration/screen-lines.js';
 import {restoreCoordinates} from '../integration/replay-coordinates.js';
 import {Sim, predict, elements, propagate} from './sim/index.js';
 import {Body, GALAXY_SCALE, TYPE_INFO, glowTex, raysTex, sprite, NOISE, mulberry} from './bodies.js';
@@ -87,7 +88,7 @@ export function createWorld(canvas, opts = {}){
      (una vez, en un cubemap; se muestrea con tramado, así que no hay costura, ni polo, ni escalones), y
      las estrellas son cuatro capas de puntos a distancias distintas que acompañan a la cámara con distinto
      retraso: al acercarse o alejarse, las cercanas se abren y las lejanas quedan quietas, como en el infinito. */
-  const pxU = {value:1};
+  const pxU = {value:1}, viewU = {value:new THREE.Vector2(1, 1)};   // device pixels per CSS pixel; the canvas in CSS pixels
   const projU = {value:800};   // píxeles por unidad de mundo a distancia 1 (tamaños de partícula en unidades reales)
   const timeU = {value:0};
   const BAND_N = new THREE.Vector3(0.42, 0.78, -0.46).normalize();    // la banda cruza el cielo inclinada: nunca es un horizonte
@@ -430,19 +431,8 @@ export function createWorld(canvas, opts = {}){
   }
 
   /* ------------------------------------------------------------ estelas (una sola llamada) */
-  const trailGeo = new THREE.BufferGeometry();
-  const trailPos = new Float32Array(MAX_BODIES*(TRAIL_K)*2*3);
-  const trailCol = new Float32Array(MAX_BODIES*(TRAIL_K)*2*4);
-  trailGeo.setAttribute('position', new THREE.BufferAttribute(trailPos,3).setUsage(THREE.DynamicDrawUsage));
-  trailGeo.setAttribute('aCol', new THREE.BufferAttribute(trailCol,4).setUsage(THREE.DynamicDrawUsage));
-  const trails = new THREE.LineSegments(trailGeo, new THREE.ShaderMaterial({
-    vertexShader:`attribute vec4 aCol; varying vec4 vCol;
-      void main(){ vCol = aCol; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
-    uniforms:{uLift:trailU},
-    fragmentShader:`uniform float uLift; varying vec4 vCol; void main(){ gl_FragColor = vec4(vCol.rgb, min(1.0, vCol.a*uLift)); }`,
-    transparent:true, depthWrite:false, blending:THREE.AdditiveBlending,
-  }));
-  trails.frustumCulled = false;
+  const {lines:trails, position:trailPos, colour:trailCol, commit:commitTrails} = screenLines(MAX_BODIES*TRAIL_K,
+    {px:pxU, view:viewU, lift:trailU, blending:THREE.AdditiveBlending});
   scene.add(trails);
 
   /* ------------------------------------------------------------ banco del taller */
@@ -481,10 +471,9 @@ export function createWorld(canvas, opts = {}){
   }
   pad.visible = false;
   scene.add(pad);
-  const bandGeo = new THREE.BufferGeometry();
-  bandGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3*3), 3));
-  const band = new THREE.Line(bandGeo, new THREE.LineBasicMaterial({color:BRASA, transparent:true, opacity:.95}));
-  band.visible = false; band.frustumCulled = false;
+  const {lines:band, position:bandPos, colour:bandCol, commit:commitBand} = screenLines(2, {px:pxU, view:viewU});
+  band.visible = false;
+  const bandTint = BRASA.clone();
   scene.add(band);
 
   const PATH_N = 520;
@@ -1330,9 +1319,7 @@ export function createWorld(canvas, opts = {}){
         trailCol[oc++] = _c.r*fb; trailCol[oc++] = _c.g*fb; trailCol[oc++] = _c.b*fb; trailCol[oc++] = fb;
       }
     }
-    trailGeo.setDrawRange(0, o/3);
-    if(o){trailGeo.attributes.position.addUpdateRange(0,o);trailGeo.attributes.position.needsUpdate=true;}
-    if(writeColours&&oc){trailGeo.attributes.aCol.addUpdateRange(0,oc);trailGeo.attributes.aCol.needsUpdate=true;}
+    commitTrails(o/6, writeColours);
   }
 
   /* ================================================================ banco: tu astro */
@@ -1536,11 +1523,11 @@ export function createWorld(canvas, opts = {}){
     _r2.setFromMatrixColumn(camera.matrixWorld, 0); _u2.setFromMatrixColumn(camera.matrixWorld, 1);
     b.root.position.copy(_hp).addScaledVector(_r2, dx*k*wpp).addScaledVector(_u2, -dy*k*wpp);
     // banda: dos postes a los lados del punto de lanzamiento
-    const pa = bandGeo.attributes.position, post = 1.2*Math.max(1, wpp*60);
-    pa.setXYZ(0, _hp.x - _r2.x*post, _hp.y - _r2.y*post, _hp.z - _r2.z*post);
-    pa.setXYZ(1, b.root.position.x, b.root.position.y, b.root.position.z);
-    pa.setXYZ(2, _hp.x + _r2.x*post, _hp.y + _r2.y*post, _hp.z + _r2.z*post);
-    pa.needsUpdate = true;
+    const post = 1.2*Math.max(1, wpp*60), p = b.root.position;
+    [_hp.x - _r2.x*post, _hp.y - _r2.y*post, _hp.z - _r2.z*post, p.x, p.y, p.z,
+      p.x, p.y, p.z, _hp.x + _r2.x*post, _hp.y + _r2.y*post, _hp.z + _r2.z*post].forEach((v, i) => { bandPos[i] = v; });
+    for(let i=0;i<4;i++) bandCol.set([bandTint.r, bandTint.g, bandTint.b, .95], i*4);
+    commitBand(2);
     band.visible = true;
   }
   // la trayectoria prevista: a lo sumo ~14 veces por segundo mientras se arrastra
@@ -1817,7 +1804,7 @@ export function createWorld(canvas, opts = {}){
     camera.fov = w/h < 0.9 ? 52 : 46;
     camera.updateProjectionMatrix();
     W.px = renderer.getPixelRatio();
-    pxU.value = W.px;
+    pxU.value = W.px; viewU.value.set(w, h);
     projU.value = h*W.px/(2*Math.tan(camera.fov*Math.PI/360));
   }
 
@@ -1975,7 +1962,7 @@ export function createWorld(canvas, opts = {}){
       // la plataforma toma el color de lo que se lanza: brasa lo tuyo, menta lo que es por jugar
       const padCol = W.toss ? MENTA : BRASA;
       W.padDeco.ring.material.color.lerp(padCol, 0.08); W.padDeco.glow.material.color.lerp(padCol, 0.08);
-      band.material.color.copy(W.padDeco.ring.material.color);
+      bandTint.copy(W.padDeco.ring.material.color);
       W.padDeco.ring.material.opacity = pulse*(W.benchState === 'aiming' ? 1 : 0.85);
       W.padDeco.ring2.scale.setScalar(1 + (RM ? 0 : (W.t*0.6 % 1)*0.6));
       W.padDeco.ring2.material.opacity = RM ? .2 : 0.3*(1 - (W.t*0.6 % 1));

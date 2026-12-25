@@ -117,8 +117,9 @@ replace procedural sky generation; source and asset hashes are unit-gated, and t
 retained bake differs by 0/255 in six-direction comparisons. Public reads overlap
 with authentication and early renderer setup; private membership follows the first
 drawn frame. Audio starts on demand, glass bounds are cached, and the scene
-is drawn at the density of the screen, up to 3 and 4.5 million pixels, with antialiasing
-(`integration/pixel-ratio.js`; the earlier cap of 1 on phones showed pixels). Physics, names, layout and animation durations
+is drawn at the density of the screen, up to 3, with antialiasing (`integration/pixel-ratio.js`; the earlier cap of 1 on
+phones showed pixels). Auto starts within 4.5 million pixels and lowers a slow phone to 2; no setting goes below 1.5 on a
+dense screen. Lines are strips one CSS pixel wide (`integration/screen-lines.js`): WebGL's own are one device pixel. Physics, names, layout and animation durations
 are unchanged by calibration.
 
 ## Phone loading follow-up, 2026-10-29

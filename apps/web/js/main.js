@@ -164,6 +164,9 @@ async function boot(){
   updateCount();
 
   addEventListener('resize', () => { world.resize(); glass.scan(); });
+  // a window moved to a screen of another density keeps its size, so no resize arrives
+  const watchDensity = () => matchMedia(`(resolution: ${devicePixelRatio}dppx)`).addEventListener('change', () => { world.resize(); watchDensity(); }, {once:true});
+  watchDensity();
   addEventListener('pointermove', e => {
     S.pointer.x = e.clientX; S.pointer.y = e.clientY;
     if(e.pointerType === 'mouse' && !RM){
