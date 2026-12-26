@@ -589,9 +589,9 @@ function makeNebula(pal, seed, N){
   geo.setAttribute('aSize', new THREE.BufferAttribute(sz,1));
   geo.setAttribute('aPh', new THREE.BufferAttribute(ph,1));
   const mat = new THREE.ShaderMaterial({
-    uniforms:{uTime:{value:0}, uScale:{value:1}, uProj:{value:800}, uK:{value:1}, uDensity:{value:.6}},
+    uniforms:{uTime:{value:0}, uScale:{value:1}, uProj:{value:800}, uPx:{value:1}, uK:{value:1}, uDensity:{value:.6}},
     vertexShader:`attribute vec3 aCol; attribute float aSize; attribute float aPh;
-      uniform float uTime, uScale, uProj, uDensity; varying vec3 vCol; varying float vA;
+      uniform float uTime, uScale, uProj, uPx, uDensity; varying vec3 vCol; varying float vA;
       void main(){
         vec3 p = position;
         float r = length(p.xz);
@@ -601,7 +601,7 @@ function makeNebula(pal, seed, N){
         p.y += sin(uTime*0.4 + aPh)*0.03;
         vec4 mv = modelViewMatrix*vec4(p, 1.0);
         gl_Position = projectionMatrix*mv;
-        gl_PointSize = clamp(aSize * uScale * 0.22 * uProj / -mv.z, 1.0, 120.0);
+        gl_PointSize = clamp(aSize * uScale * 0.22 * uProj / -mv.z, uPx, 120.0*uPx);
         vCol = aCol; vA = (0.55 + 0.45*sin(uTime*0.8 + aPh)) * uDensity;
       }`,
     fragmentShader:`varying vec3 vCol; varying float vA; uniform float uK;
@@ -940,7 +940,7 @@ export class Body {
     if(d.type==='nebula'){
       const u = P.cloud.material.uniforms;
       u.uDensity.value += (P.densGoal - u.uDensity.value) * ease(4, dt);
-      u.uScale.value = s*2.2*this.root.scale.x; u.uProj.value = ctx.proj || 800;
+      u.uScale.value = s*2.2*this.root.scale.x; u.uProj.value = ctx.proj || 800; u.uPx.value = ctx.px || 1;
       P.seedStar.scale.setScalar(s*0.9);
       P.seedStar.material.opacity = 0.6 + Math.sin(this.t*2.1)*0.3;
     }

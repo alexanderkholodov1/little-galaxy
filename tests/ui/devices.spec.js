@@ -1,4 +1,4 @@
-/* global window, innerWidth */
+/* global window, document, innerWidth */
 import {expect, test} from '@playwright/test';
 import {mkdir} from 'node:fs/promises';
 import {enter, seedGalaxy} from './galaxy-fixture.js';
@@ -83,4 +83,30 @@ for (const [index, [width, height]] of sizes.entries()) {
       } finally { await context.close(); }
     });
   }
+}
+
+// Until 1.1.1 a phone drew the 3D scene at one pixel per CSS pixel, without smoothing: the browser stretched it and every
+// edge showed steps, while the text around it stayed sharp. No other check opens a dense screen.
+for (const [name, width, height, density, quality, least] of [
+  ['phone', 412, 745, 2.625, 'auto', 1.99], ['phone on High', 390, 844, 3, 'high', 2.99], ['phone on Light', 390, 844, 3, 'low', 1.49],
+  ['large monitor', 1920, 1080, 2, 'auto', 1.49], ['ordinary monitor', 1366, 768, 1, 'auto', 1],
+]) {
+  test(`${engine} dense: ${name} draws the 3D scene sharp`, async ({browser}) => {
+    const id = await seedGalaxy(), touch = width < 800;
+    const context = await browser.newContext({viewport: {width, height}, deviceScaleFactor: density, reducedMotion: 'reduce', hasTouch: touch,
+      ...(touch && engine !== 'firefox' ? {isMobile: true} : {})});
+    try {
+      await localOnly(context);
+      const page = await context.newPage();
+      await page.goto(`/little-galaxy/?galaxy=${id}&lang=en`);
+      await expect(page.locator('body')).toHaveAttribute('data-sky-ready', 'true', {timeout: 90000});
+      const drawn = await page.evaluate(setting => {
+        window.__fog.world.setQuality(setting);
+        const canvas = document.querySelector('#world');
+        return {ratio: canvas.width/canvas.clientWidth, smooth: canvas.getContext('webgl2').getContextAttributes().antialias};
+      }, quality);
+      expect(drawn.ratio).toBeGreaterThanOrEqual(least);
+      if (engine === 'chromium') expect(drawn.smooth).toBe(true);
+    } finally { await context.close(); }
+  });
 }
