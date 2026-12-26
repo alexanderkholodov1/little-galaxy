@@ -152,7 +152,7 @@
   hardware targets remain 2000/200/50 ms laptop and 3000/300/70 ms phone.
   Add repeatable `pnpm perf:calibrate` proposals and guard per-kind clay defines
   and uniform shader loop bounds against the Windows compiler freeze.
-  See `docs/plan/performance.md` for all rounds and the separate hardware rehearsal.
+  See `docs/performance.md` for all rounds and the separate hardware rehearsal.
 
 - Avoid a duplicate frozen-endpoint restoration and scrubbing-index read on ordinary
   visits; parallelize direct-galaxy public reads with selection and remove repeated
@@ -269,7 +269,7 @@
   failures or interruption; route rules tests through the same cleanup. POSIX retains emulators:exec.
 - Retain the prior fix round's explicit tag fetch, index/config shipping regressions and admin/booth journey.
 - Document the design, operational boundaries and exact portfolio receiver regex in
-  `docs/automatic-releases.md`; portfolio's separate plan/CHANGELOG must record its receiver update.
+  `docs/releases.md`; portfolio's separate plan/CHANGELOG must record its receiver update.
 
 ## 1.0.0-alpha.3–8 — 2026-10-25, during the fair (operator's orders)
 
