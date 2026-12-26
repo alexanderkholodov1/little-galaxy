@@ -77,8 +77,10 @@ On Linux, `scripts/fair-local.sh` runs the whole game on your machine against th
 galaxy, and shares it with the phones on the same Wi-Fi.
 
 A pull request to `main` runs every suite, with the device tests on the engines of Chrome, Firefox and Safari, and publishes
-a preview. Merging it releases the version named in its title. See [how releases work](docs/automatic-releases.md), the
-[launch log](docs/galaxy-store.md) and the [changelog](CHANGELOG.md).
+a preview. Merging it releases the version named in its title.
+
+More detail in the [documentation](docs/README.md): physics, launch log, releases, performance and operation. What each version
+changed is in the [changelog](CHANGELOG.md).
 
 ## Author
 

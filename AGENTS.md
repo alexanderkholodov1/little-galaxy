@@ -1,50 +1,23 @@
-# AGENTS.md — the contract every agent obeys in this repo
+# AGENTS.md: rules for every agent that works in this repository
 
-> **galaxy** is *Collective Galaxy*: a live, collective 3D galaxy built by visitors from their phones,
-> served at `alexanderkholodov.web.app/galaxy` and first shown at USFQ's BAD Day 2026. The plan of
-> record lives in the portfolio repo: `docs/plan/` (start at `README.md`, implement `06-roadmap.md`).
+Little Galaxy is a shared 3D galaxy that everyone builds together in the browser. `README.md` says what it is and `docs/` how it
+works. The pending work and the ideas are in the owner's knowledge base (caspian-kb, `projects/little-galaxy/`), not here.
 
-## Non-negotiables
-
-1. **Branch + PR per version** (`vX.Y.Z: <what it delivers>`) for history and CI previews. There is
-   no "never touch `main`" rule: the operator decides in the moment who merges (default: the agent
-   merges once CI is green, unless he says otherwise).
-2. Every PR is a milestone titled **`vX.Y.Z: <what it delivers>`**. Releases are tags `vX.Y.Z` with
-   the build artifact `galaxy-dist-vX.Y.Z.tar.gz` attached.
-3. **Commits authored as the operator; no AI co-author trailers.** History states what the change
-   delivers — no process narration, no "as requested", no apologies.
-4. **English** in code, comments, docs, commits. English is the primary UI language; Spanish secondary.
-5. **This repo never deploys live portfolio Hosting or game content to the data project's Hosting.**
-   Seven-day portfolio-project preview channels are allowed for PRs and release candidates (operator decision 2026-10-28).
-   Portfolio production, including the admin, goes through an exact-tag `galaxy-release` dispatch.
-   Release disables data-site content and verifies Firebase's reserved auth helper remains available.
-6. **Secrets:** the data project's admin key is server-side only (`apps/stand`), used by path via
-   `GOOGLE_APPLICATION_CREDENTIALS`; never printed, committed or bundled. A privacy test gates the
-   build. The web Firebase config is public by design.
-7. **Security rules deny-by-default**; every rule path covered by emulator tests. Rules deploys are
-   operator-confirmed.
-8. **Free tier only** (Spark). No Cloud Functions. Clients maintain live sky shards; the leased Beacon/laptop stand (`apps/stand`) enriches the sky.
+1. **Work on a branch.** Never push to `main` or merge into it: the owner merges. Ask before opening a pull request.
+2. **A merge is a release.** The pull request is titled `vX.Y.Z: what it delivers`. See `docs/releases.md`.
+3. **Commits are authored as the owner,** without AI co-author lines. A message says what changes, not how the work went.
+4. **English** in code, comments, documents and commits. Every text of the game exists in English and Spanish.
+5. **This repository never deploys the public site.** The portfolio's repository does, from an exact tag. Only previews and release
+   candidates, on temporary addresses, are deployed from here.
+6. **Secrets.** The database's administration key is only for the server side (`apps/stand`), used by its path in
+   `GOOGLE_APPLICATION_CREDENTIALS`. Never print it, commit it or put it in the site. The web configuration of Firebase is public by
+   design.
+7. **Database rules refuse by default,** and every path has a test in `tests/rules`. They are deployed only by a release.
+8. **Free plans only.** No Cloud Functions.
 9. **Never reserve a public name without asking.**
-10. **Live-safety is a requirement:** any deploy must survive phones mid-edit and the screen running
-    (see plan `05-live-deploys-and-ops.md`).
-11. Light/dark UI; DESIGN-DOCTRINE (`C:\My Files\AKLabs\CASPIAN\governance\DESIGN-DOCTRINE.md`) on every UI.
-    Expected local checkout: `C:\My Files\AKLabs\Fawns\galaxy` (sibling of `portfolio`).
-12. **The plan is living, not absolute truth.** Improve it with your judgment and the operator's
-    in-the-moment instructions, following "How this plan changes" in the plan's `README.md`
-    (implementation-level → edit + log; scope/product/architecture/decided items → propose first
-    unless the operator instructs). Log every change in the plan's `CHANGELOG.md`.
-13. **Verify on a deployed preview URL and on real phones** before claiming anything works.
-
-## Galaxy core design artifact
-
-The screen borrows an observatory finding chart; the phone workshop borrows its observing log:
-a large specimen, numbered marginal instructions, and aligned measurement scales. Spectral gives
-the chart its printed identity; Archivo Narrow keeps readings compact. Use 8px within readings,
-24px between controls, and 48px around headings. Colour identifies material, actions and status.
-
-## Memory design artifact
-
-Timelapse is the observatory's continuous time ruler beneath a finding chart. The permanent page
-and postcard borrow a museum specimen accession sheet: one large specimen, a left-aligned title,
-a marginal dated record and a printed return link. Loading, missing and offline records retain
-that same grid. Postcards use the existing Spectral/Archivo faces and the dark reference field.
+10. **An update must not break an open game:** someone may be designing a body, and the booth screen may be running.
+11. **The physics has an identity.** Changing a file of `apps/web/js/sim` needs a new one, and recorded galaxies keep theirs. Read
+    `docs/physics.md` first.
+12. **Prove it where it is used.** Try the preview, and say plainly what was not tried on a real phone.
+13. **Documents describe the game as it is today.** A change that makes one false corrects it in the same pull request. Reports of
+    work done, plans and handoffs do not go in this repository.
