@@ -9,7 +9,7 @@ The middle digit is for new capabilities and the last one for fixes; betas are `
 one that is not above the newest release, fails. No number is typed in the code: a build that is not a release is named by
 `git describe`.
 
-A merge that touches only documents publishes nothing. The list of paths that do publish is in `scripts/release-version.js`.
+A merge that touches only documents publishes nothing. The list of paths that do publish is in `scripts/check-release-version.js`.
 
 ## The pull request
 
